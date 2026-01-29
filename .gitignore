@@ -22,7 +22,7 @@ test-results/
 .DS_Store
 Thumbs.db
 
-# Android / Emulator (VERY IMPORTANT)
+# Android / Emulator
 .android/
 *.ini
 *.img
