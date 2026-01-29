@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.python-version
+
+# Environment
+.env
+
+# Node
+node_modules/
+
+# Playwright
+playwright-report/
+test-results/
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android / Emulator (VERY IMPORTANT)
+.android/
+*.ini
+*.img
+*.lock
+*.qcow2
+
+# Logs
+*.log
