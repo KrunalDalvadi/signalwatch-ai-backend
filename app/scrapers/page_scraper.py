@@ -36,12 +36,10 @@ def scrape_page(url: str) -> dict:
         page.goto(url, wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(2500)
 
-        # 🔥 remove junk FIRST
         remove_noise(page)
 
         title = page.title()
 
-        # ✅ ALWAYS extract visible text
         content = page.locator("body").inner_text()
 
         browser.close()
@@ -52,4 +50,4 @@ def scrape_page(url: str) -> dict:
 if __name__ == "__main__":
     result = scrape_page("https://stripe.com/pricing")
     print("Title:", result["title"])
-    print("Content snippet:", result["content"][:800])
+    print("Content snippet:", result["content"][:1000])
