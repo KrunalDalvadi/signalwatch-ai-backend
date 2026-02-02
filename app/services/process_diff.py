@@ -3,6 +3,7 @@ from typing import Dict, List
 import hashlib
 from app.database.session import get_session
 from app.database.repositories.diff_repo import DiffRepository
+from app.services.process_ai_insight import process_ai_insight
 
 
 def split_into_sections(text: str) -> List[str]:
@@ -128,13 +129,18 @@ def process_and_store_diff(
 
     db = get_session()
     try:
-        DiffRepository.create(
+        diff_record = DiffRepository.create(
             db=db,
             old_snapshot_id=old_snapshot.id,
             new_snapshot_id=new_snapshot.id,
             diff_data=diff,
         )
+        process_ai_insight(
+            diff_id=diff_record.id,
+            diff_data=diff_record.diff_data,
+        )
         return {"status": "diff_stored"}
+
     finally:
         db.close()
 

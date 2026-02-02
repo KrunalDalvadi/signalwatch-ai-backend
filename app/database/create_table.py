@@ -7,6 +7,8 @@ from app.database.base import Base
 from app.database.session import engine
 from app.database.models.snapshot import Snapshot
 from app.database.models.diff import Diff
+from app.database.models.ai_insight import AIInsight
+
 
 if __name__ == "__main__":
     Base.metadata.create_all(bind=engine)
