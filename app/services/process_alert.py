@@ -7,11 +7,11 @@ ALERT_THRESHOLD = 4
 
 
 def send_email_alert(insight: dict):
-    print("🚨 ALERT FUNCTION CALLED")
+    print(" ALERT FUNCTION CALLED")
     print("Urgency score:", insight["urgency_score"])
     if insight["urgency_score"] < ALERT_THRESHOLD:
         return
-    # print("🚨 FORCING EMAIL SEND FOR TEST")
+   
     msg = EmailMessage()
     msg["Subject"] = f"[SignalWatch AI] High Urgency Alert ({insight['category']})"
     msg["From"] = os.getenv("SMTP_USER")
