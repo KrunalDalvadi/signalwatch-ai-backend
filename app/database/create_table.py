@@ -8,6 +8,9 @@ from app.database.session import engine
 from app.database.models.snapshot import Snapshot
 from app.database.models.diff import Diff
 from app.database.models.ai_insight import AIInsight
+from app.database.models.user import User
+from app.database.models.organization import Organization
+from app.database.models.membership import Membership
 
 
 if __name__ == "__main__":
