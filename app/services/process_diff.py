@@ -1,3 +1,4 @@
+# app/services/process_diff.py
 import re
 from typing import Dict, List
 import hashlib
@@ -115,16 +116,16 @@ usage based billing
 """
 
 
-def process_and_store_diff(
-    old_snapshot,
-    new_snapshot,
-) -> dict:
+def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
     diff = compute_diff(
         old_snapshot.content,
         new_snapshot.content,
     )
 
+    print("🧠 DIFF COMPUTED:", diff)
+
     if not diff["added"] and not diff["removed"] and not diff["modified"]:
+        print("ℹ️ No meaningful diff detected")
         return {"status": "no_diff"}
 
     db = get_session()
@@ -135,11 +136,17 @@ def process_and_store_diff(
             new_snapshot_id=new_snapshot.id,
             diff_data=diff,
         )
-        process_ai_insight(
+
+        print(f"✅ Diff stored with ID: {diff_record.id}")
+
+        ai_result = process_ai_insight(
             diff_id=diff_record.id,
             diff_data=diff_record.diff_data,
         )
-        return {"status": "diff_stored"}
+
+        print("🤖 AI Insight result:", ai_result)
+
+        return {"status": "diff_and_ai_created"}
 
     finally:
         db.close()

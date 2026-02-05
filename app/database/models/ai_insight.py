@@ -29,5 +29,6 @@ class AIInsight(Base):
     confidence = Column(Float, nullable=False)
 
     raw_ai_output = Column(Text, nullable=False)
+    org_id = Column(Integer, ForeignKey("organizations.id"), index=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -1,17 +1,17 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-
 from app.database.base import Base
 
 
 class Snapshot(Base):
     __tablename__ = "snapshots"
 
-    id = Column(
-        Integer,
-        primary_key=True,
-    )
-    url = Column(String, nullable=False, index=True)
+    id = Column(Integer, primary_key=True)
+    page_id = Column(Integer, ForeignKey("pages.id"), nullable=False)
+    url = Column(String, nullable=False)
     content = Column(Text, nullable=False)
-    content_hash = Column(String, nullable=False, index=True)
+    content_hash = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    page = relationship("Page", back_populates="snapshots")

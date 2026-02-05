@@ -1,3 +1,4 @@
+# app/services/process_ai_insight.py
 import json
 import os
 from app.database.models.diff import Diff
@@ -55,6 +56,8 @@ def validate_ai_output(data: dict) -> dict:
 
 
 def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
+    if not diff_data:
+        return {"status": "no_diff_data"}
     client = OpenAI(
         api_key=os.getenv("OPENROUTER_API_KEY"),
         base_url="https://openrouter.ai/api/v1",
@@ -114,5 +117,8 @@ if __name__ == "__main__":
     diff = db.query(Diff).order_by(Diff.created_at.desc()).first()
     db.close()
 
-    result = process_ai_insight(diff.id, diff.diff_data)
-    print(result)
+    if not diff:
+        print("ℹ️ No diff found — skipping AI insight generation")
+    else:
+        result = process_ai_insight(diff.id, diff.diff_data)
+        print(result)

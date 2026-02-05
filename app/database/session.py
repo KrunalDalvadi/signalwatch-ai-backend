@@ -2,6 +2,14 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
+from app.database.models.snapshot import Snapshot
+from app.database.models.diff import Diff
+from app.database.models.ai_insight import AIInsight
+from app.database.models.user import User
+from app.database.models.organization import Organization
+from app.database.models.membership import Membership
+from app.database.models.competitor import Competitor
+from app.database.models.page import Page
 
 load_dotenv()
 

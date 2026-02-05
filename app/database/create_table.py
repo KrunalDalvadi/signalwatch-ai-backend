@@ -11,6 +11,8 @@ from app.database.models.ai_insight import AIInsight
 from app.database.models.user import User
 from app.database.models.organization import Organization
 from app.database.models.membership import Membership
+from app.database.models.competitor import Competitor
+from app.database.models.page import Page
 
 
 if __name__ == "__main__":

@@ -5,6 +5,15 @@ from app.database.models.snapshot import Snapshot
 class SnapshotRepository:
 
     @staticmethod
+    def get_latest_by_page(db, page_id: int):
+        return (
+            db.query(Snapshot)
+            .filter(Snapshot.page_id == page_id)
+            .order_by(Snapshot.created_at.desc())
+            .first()
+        )
+
+    @staticmethod
     def get_latest_by_url(db: Session, url: str) -> Snapshot | None:
         return (
             db.query(Snapshot)
@@ -14,9 +23,10 @@ class SnapshotRepository:
         )
 
     @staticmethod
-    def create(db: Session, url: str, content: str, content_hash: str) -> Snapshot:
+    def create(db, page, content, content_hash):
         snapshot = Snapshot(
-            url=url,
+            page_id=page.id,
+            url=page.url,
             content=content,
             content_hash=content_hash,
         )

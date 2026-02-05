@@ -6,7 +6,7 @@ from app.database.models.user import User
 from app.database.models.organization import Organization
 from app.database.models.membership import Membership
 from app.auth.security import hash_password, verify_password
-from app.auth.jwt import create_access_token
+from app.auth.security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,14 +23,21 @@ def user_signup(email: str, password: str, org: str):
         )
         db.add(user)
         db.flush()
-        org = Organization(name=org)
-        db.add(org)
-        db.flush()
+        org = db.query(Organization).filter(Organization.name == org).first()
+
+        if not org:
+            org = Organization(
+                name=org,
+                plan_type="free",
+            )
+            db.add(org)
+            db.flush()
+            db.flush()
 
         membership = Membership(user_id=user.id, organization_id=org.id, role="owner")
         db.add(membership)
         db.commit()
-        token = create_access_token(user_id=str(user.id), org_id=str(org.id))
+        token = create_access_token({"sub": str(user.id), "org_id": org.id})
         return {"access_token": token}
     finally:
         db.close()
@@ -45,7 +52,11 @@ def user_login(email: str, password: str):
             raise HTTPException(status_code=401, detail="Invalid credentials")
         membership = db.query(Membership).filter(Membership.user_id == user.id).first()
         token = create_access_token(
-            user_id=str(user.id), org_id=str(membership.organization_id)
+            # user_id=str(user.id), org_id=str(membership.organization_id)
+            {
+                "sub": str(user.id),
+                "org_id": str(membership.organization_id),
+            }
         )
         return {"access_token": token}
     finally:

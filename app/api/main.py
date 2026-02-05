@@ -1,10 +1,20 @@
+# app/api/main.py
 from fastapi import FastAPI
-
+from fastapi.security import HTTPBearer
 from app.api.routes.insights import router as insights_router
 from app.api.routes.snapshots import router as snapshots_router
 from app.api.routes.auth import router as auth_router
 
-app = FastAPI(title="SignalWatch AI API")
+app = FastAPI(
+    title="SignalWatch AI API",
+    version="0.1.0",
+    openapi_tags=[
+        {"name": "auth", "description": "Authentication"},
+        {"name": "default", "description": "Protected APIs"},
+    ],
+)
+
+bearer_scheme = HTTPBearer()
 
 app.include_router(insights_router, prefix="/api")
 app.include_router(snapshots_router, prefix="/api")
