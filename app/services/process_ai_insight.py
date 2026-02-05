@@ -4,6 +4,7 @@ import os
 from app.database.models.diff import Diff
 from openai import OpenAI
 from app.services.process_alert import send_email_alert
+from app.services.signal_engine import generate_signal
 
 
 from app.database.session import get_session

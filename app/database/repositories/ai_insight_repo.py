@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from app.database.models.ai_insight import AIInsight
+from app.services.signal_engine import generate_signal
 
 
 class AIInsightRepository:
@@ -29,6 +30,9 @@ class AIInsightRepository:
             raw_ai_output=raw_ai_output,
         )
         db.add(insight)
+        signal = generate_signal(db, insight)
+        if signal:
+            print(f"signal created {signal.id} | severity={signal.severity}")
         db.commit()
         db.refresh(insight)
         return insight

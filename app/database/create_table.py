@@ -13,6 +13,8 @@ from app.database.models.organization import Organization
 from app.database.models.membership import Membership
 from app.database.models.competitor import Competitor
 from app.database.models.page import Page
+from app.database.models.signal import Signal
+from app.database.models.notification import Notification
 
 
 if __name__ == "__main__":
