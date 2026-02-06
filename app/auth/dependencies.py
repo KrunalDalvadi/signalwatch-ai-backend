@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError
+from app.auth.context import CurrentContext
 
 from app.auth.security import decode_access_token
 
@@ -20,4 +21,14 @@ def get_current_context(
             detail="Invalid or Expired Token",
         )
 
-    return payload
+    if "sub" not in payload or "org_id" not in payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+        )
+    # return CurrentContext(user_id=1, org_id=999)
+
+    return CurrentContext(
+        user_id=int(payload["sub"]),
+        org_id=int(payload["org_id"]),
+    )

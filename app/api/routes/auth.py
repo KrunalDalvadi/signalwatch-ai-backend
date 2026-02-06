@@ -23,21 +23,24 @@ def user_signup(email: str, password: str, org: str):
         )
         db.add(user)
         db.flush()
-        org = db.query(Organization).filter(Organization.name == org).first()
-
-        if not org:
-            org = Organization(
-                name=org,
+        org_name = org
+        organization = (
+            db.query(Organization).filter(Organization.name == org_name).first()
+        )
+        if not organization:
+            organization = Organization(
+                name=org_name,
                 plan_type="free",
             )
-            db.add(org)
-            db.flush()
+            db.add(organization)
             db.flush()
 
-        membership = Membership(user_id=user.id, organization_id=org.id, role="owner")
+        membership = Membership(
+            user_id=user.id, organization_id=organization.id, role="owner"
+        )
         db.add(membership)
         db.commit()
-        token = create_access_token({"sub": str(user.id), "org_id": org.id})
+        token = create_access_token({"sub": str(user.id), "org_id": organization.id})
         return {"access_token": token}
     finally:
         db.close()

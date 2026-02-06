@@ -13,5 +13,6 @@ class Snapshot(Base):
     content = Column(Text, nullable=False)
     content_hash = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    data_source_id = Column(Integer, ForeignKey("data_sources.id"), nullable=True)
 
     page = relationship("Page", back_populates="snapshots")
