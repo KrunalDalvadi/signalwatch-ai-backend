@@ -134,6 +134,7 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
             db=db,
             old_snapshot_id=old_snapshot.id,
             new_snapshot_id=new_snapshot.id,
+            data_source_id=new_snapshot.data_source_id,
             diff_data=diff,
         )
 

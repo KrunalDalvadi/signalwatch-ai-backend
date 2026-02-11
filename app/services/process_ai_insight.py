@@ -80,7 +80,7 @@ def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
         model="openai/gpt-4.1",
         messages=messages,
         temperature=0.2,
-        max_tokens=500,
+        max_tokens=300,
     )
 
     raw_output = response.choices[0].message.content

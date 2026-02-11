@@ -1,3 +1,4 @@
+# app/database/models/diff.py
 from sqlalchemy import Column, Integer, ForeignKey, JSON, DateTime
 from sqlalchemy.sql import func
 
@@ -24,3 +25,4 @@ class Diff(Base):
     )
     diff_data = Column(JSON, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    data_source_id = Column(Integer, ForeignKey("data_sources.id"), nullable=False)

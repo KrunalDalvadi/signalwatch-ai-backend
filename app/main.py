@@ -1,11 +1,24 @@
-# app/api/main.py
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.security import HTTPBearer
+
 from app.api.routes.insights import router as insights_router
 from app.api.routes.snapshots import router as snapshots_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.projects import router as projects_router
 from app.api.routes.data_sources import router as data_sources_router
+from app.core.scheduler import start_scheduler
+from app.scrapers.page_scraper import close_browser
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    print("Scheduler started")
+    yield
+    print("Application shutdown")
+    close_browser()
+
 
 app = FastAPI(
     title="SignalWatch AI API",
@@ -14,10 +27,12 @@ app = FastAPI(
         {"name": "auth", "description": "Authentication"},
         {"name": "default", "description": "Protected APIs"},
     ],
+    lifespan=lifespan,
 )
 
 bearer_scheme = HTTPBearer()
 
+# 👇 ROUTERS MUST COME AFTER app creation
 app.include_router(insights_router, prefix="/api")
 app.include_router(snapshots_router, prefix="/api")
 app.include_router(auth_router)

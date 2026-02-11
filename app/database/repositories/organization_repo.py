@@ -22,3 +22,7 @@ class OrganizationRepository:
         if org:
             return org
         return OrganizationRepository.create(db, name)
+
+    @staticmethod
+    def get_by_id(db, org_id: int):
+        return db.query(Organization).filter(Organization.id == org_id).first()

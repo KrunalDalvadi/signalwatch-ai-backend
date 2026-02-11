@@ -1,6 +1,8 @@
+# app/database/models/data_source.py
 from sqlalchemy import Column, Integer, String, ForeignKey, Boolean, DateTime
 from sqlalchemy.sql import func
 from app.database.base import Base
+from sqlalchemy.orm import relationship
 
 
 class DataSource(Base):
@@ -13,3 +15,10 @@ class DataSource(Base):
     is_active = Column(Boolean, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    snapshots = relationship(
+        "Snapshot", back_populates="data_source", cascade="all, delete-orphan"
+    )
+    project = relationship(
+        "Project",
+        back_populates="data_sources",
+    )

@@ -23,9 +23,10 @@ class SnapshotRepository:
         )
 
     @staticmethod
-    def create(db, page, content, content_hash):
+    def create(db, page, data_source_id: int, content, content_hash):
         snapshot = Snapshot(
             page_id=page.id,
+            data_source_id=data_source_id,
             url=page.url,
             content=content,
             content_hash=content_hash,
