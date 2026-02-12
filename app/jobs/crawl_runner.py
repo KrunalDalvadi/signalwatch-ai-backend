@@ -1,3 +1,4 @@
+import datetime
 from sqlalchemy.orm import Session
 from app.database.session import SessionLocal
 from app.database.models.data_source import DataSource
@@ -6,6 +7,7 @@ from app.scrapers.page_scraper import close_browser
 
 
 def run_daily_crawl():
+    # print("🕒 Crawl started at:", datetime.utcnow())
     db: Session = SessionLocal()
 
     try:
@@ -18,6 +20,7 @@ def run_daily_crawl():
                 process_snapshot(data_source_id=ds.id)
             except Exception as e:
                 print(f" Crawl failed for {ds.id}: {str(e)}")
+        print("✅ Crawl cycle completed")
 
     finally:
         db.close()

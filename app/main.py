@@ -32,7 +32,6 @@ app = FastAPI(
 
 bearer_scheme = HTTPBearer()
 
-# 👇 ROUTERS MUST COME AFTER app creation
 app.include_router(insights_router, prefix="/api")
 app.include_router(snapshots_router, prefix="/api")
 app.include_router(auth_router)

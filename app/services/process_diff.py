@@ -1,22 +1,19 @@
 # app/services/process_diff.py
+
 import re
-from typing import Dict, List
 import hashlib
+import time
+from typing import Dict, List
+from difflib import SequenceMatcher
+
 from app.database.session import get_session
 from app.database.repositories.diff_repo import DiffRepository
 from app.services.process_ai_insight import process_ai_insight
 
 
 def split_into_sections(text: str) -> List[str]:
-    """
-    Splits text into logical sections using blank lines and heading cues.
-    """
-
     text = re.sub(r"\r\n", "\n", text)
-
-    raw_sections = [s.strip() for s in text.split("\n\n") if s.strip()]
-
-    return raw_sections
+    return [s.strip() for s in text.split("\n\n") if s.strip()]
 
 
 def hash_section(section: str) -> str:
@@ -24,9 +21,6 @@ def hash_section(section: str) -> str:
 
 
 def index_sections(sections: List[str]) -> Dict[str, str]:
-    """
-    Returns {hash: section_text}
-    """
     return {hash_section(sec): sec for sec in sections}
 
 
@@ -37,26 +31,17 @@ def diff_sections(old_sections: List[str], new_sections: List[str]) -> dict:
     old_hashes = set(old_index.keys())
     new_hashes = set(new_index.keys())
 
-    added_hashes = new_hashes - old_hashes
-    removed_hashes = old_hashes - new_hashes
-    common_hashes = old_hashes & new_hashes
-
     return {
-        "added": [new_index[h] for h in added_hashes],
-        "removed": [old_index[h] for h in removed_hashes],
-        "common": [(old_index[h], new_index[h]) for h in common_hashes],
+        "added": [new_index[h] for h in new_hashes - old_hashes],
+        "removed": [old_index[h] for h in old_hashes - new_hashes],
     }
 
 
 def similarity(a: str, b: str) -> float:
-    a_words = set(a.split())
-    b_words = set(b.split())
-    if not a_words or not b_words:
-        return 0.0
-    return len(a_words & b_words) / len(a_words | b_words)
+    return SequenceMatcher(None, a, b).ratio()
 
 
-def detect_modified(removed: List[str], added: List[str], threshold: float = 0.6):
+def detect_modified(removed: List[str], added: List[str], threshold: float = 0.55):
     modified = []
     used_added = set()
 
@@ -67,9 +52,10 @@ def detect_modified(removed: List[str], added: List[str], threshold: float = 0.6
             if similarity(r, a) >= threshold:
                 modified.append(
                     {
-                        "section": r.split("\n")[0][:80],
+                        "section": r[:120],
                         "before": r,
                         "after": a,
+                        "similarity_score": round(similarity(r, a), 3),
                     }
                 )
                 used_added.add(a)
@@ -81,48 +67,124 @@ def detect_modified(removed: List[str], added: List[str], threshold: float = 0.6
     return modified, remaining_added, remaining_removed
 
 
+CURRENCY_PATTERN = r"(₹|\$|€|£)\s?\d+(?:[.,]\d+)?"
+PERCENT_PATTERN = r"\d+(?:\.\d+)?\s?%"
+
+FEATURE_KEYWORDS = [
+    "feature",
+    "integration",
+    "api",
+    "dashboard",
+    "billing",
+    "subscription",
+    "checkout",
+    "analytics",
+    "automation",
+    "ai",
+    "security",
+    "platform",
+    "reporting",
+]
+
+
+def detect_pricing_changes(diff: dict):
+    pricing_changes = []
+    blocks = (
+        diff["added"]
+        + diff["removed"]
+        + [m["before"] + m["after"] for m in diff["modified"]]
+    )
+
+    for block in blocks:
+        if re.search(CURRENCY_PATTERN, block) or re.search(PERCENT_PATTERN, block):
+            pricing_changes.append(block[:300])
+
+    return pricing_changes
+
+
+def detect_feature_changes(diff: dict):
+    detected = []
+
+    for block in diff["added"] + diff["removed"]:
+        text = block.lower()
+        if any(keyword in text for keyword in FEATURE_KEYWORDS):
+            detected.append(block[:300])
+
+    for m in diff["modified"]:
+        text = (m["before"] + m["after"]).lower()
+        if any(keyword in text for keyword in FEATURE_KEYWORDS):
+            detected.append(m["after"][:300])
+
+    return detected
+
+
+def detect_new_sections(diff: dict):
+    return [block[:500] for block in diff["added"] if len(block) > 250]
+
+
+def detect_messaging_shift(old_text: str, new_text: str):
+    old_head = old_text[:1000]
+    new_head = new_text[:1000]
+    score = similarity(old_head, new_head)
+
+    if score < 0.80:
+        return {
+            "similarity_score": round(score, 3),
+            "message": "Significant messaging shift detected in top section",
+        }
+    return None
+
+
+def calculate_significance(diff: dict):
+    score = 0
+
+    score += len(diff["pricing_changes"]) * 3
+    score += len(diff["feature_changes"]) * 2
+    score += len(diff["new_sections"]) * 2
+    score += len(diff["modified"]) * 1
+
+    if diff.get("messaging_shift"):
+        score += 3
+
+    return min(score, 10)
+
+
 def compute_diff(old_text: str, new_text: str) -> dict:
     old_sections = split_into_sections(old_text)
     new_sections = split_into_sections(new_text)
 
     base_diff = diff_sections(old_sections, new_sections)
 
-    modified, added, removed = detect_modified(base_diff["removed"], base_diff["added"])
+    modified, added, removed = detect_modified(
+        base_diff["removed"],
+        base_diff["added"],
+    )
 
-    return {
+    structured_diff = {
         "added": added,
         "removed": removed,
         "modified": modified,
     }
 
+    structured_diff["pricing_changes"] = detect_pricing_changes(structured_diff)
+    structured_diff["feature_changes"] = detect_feature_changes(structured_diff)
+    structured_diff["new_sections"] = detect_new_sections(structured_diff)
+    structured_diff["messaging_shift"] = detect_messaging_shift(old_text, new_text)
 
-OLD = """
-pricing
-$49 per month
+    structured_diff["significance_score"] = calculate_significance(structured_diff)
 
-features
-api access
-team collaboration
-"""
-
-NEW = """
-pricing
-$59 per month
-
-features
-api access
-team collaboration
-usage based billing
-"""
+    return structured_diff
 
 
 def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
+    start = time.time()
+
     diff = compute_diff(
         old_snapshot.content,
         new_snapshot.content,
     )
 
-    print("🧠 DIFF COMPUTED:", diff)
+    print("⏱ Diff computation time:", time.time() - start)
 
     if not diff["added"] and not diff["removed"] and not diff["modified"]:
         print("ℹ️ No meaningful diff detected")
@@ -130,6 +192,8 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
 
     db = get_session()
     try:
+        db_start = time.time()
+
         diff_record = DiffRepository.create(
             db=db,
             old_snapshot_id=old_snapshot.id,
@@ -138,21 +202,18 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
             diff_data=diff,
         )
 
-        print(f"✅ Diff stored with ID: {diff_record.id}")
-
-        ai_result = process_ai_insight(
-            diff_id=diff_record.id,
-            diff_data=diff_record.diff_data,
-        )
-
-        print("🤖 AI Insight result:", ai_result)
-
-        return {"status": "diff_and_ai_created"}
+        print("⏱ DB store time:", time.time() - db_start)
 
     finally:
         db.close()
 
+    try:
+        ai_result = process_ai_insight(
+            diff_id=diff_record.id,
+            diff_data=diff_record.diff_data,
+        )
+        print("🤖 AI Insight result:", ai_result)
+    except Exception as e:
+        print("⚠️ AI failed but system continues:", str(e))
 
-if __name__ == "__main__":
-    diff = compute_diff(OLD, NEW)
-    print(diff)
+    return {"status": "diff_created"}
