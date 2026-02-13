@@ -17,7 +17,7 @@ from app.database.models.signal import Signal
 from app.database.models.notification import Notification
 from app.database.models.data_source import DataSource
 from app.database.models.project import Project
-
+from app.database.models.alert import Alert
 
 if __name__ == "__main__":
     Base.metadata.create_all(bind=engine)

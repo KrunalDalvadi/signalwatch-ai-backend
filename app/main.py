@@ -2,13 +2,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.security import HTTPBearer
 
+from app.core.scheduler import start_scheduler
+from app.scrapers.page_scraper import close_browser
+
 from app.api.routes.insights import router as insights_router
 from app.api.routes.snapshots import router as snapshots_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.projects import router as projects_router
 from app.api.routes.data_sources import router as data_sources_router
-from app.core.scheduler import start_scheduler
-from app.scrapers.page_scraper import close_browser
+from app.api.routes.alerts import router as alerts_router
+from app.api.routes.signals import router as signals_router
+from app.api.routes.notifications import router as notifications_router
 
 
 @asynccontextmanager
@@ -37,6 +41,9 @@ app.include_router(snapshots_router, prefix="/api")
 app.include_router(auth_router)
 app.include_router(projects_router, prefix="/api")
 app.include_router(data_sources_router, prefix="/api")
+app.include_router(alerts_router)
+app.include_router(signals_router)
+app.include_router(notifications_router)
 
 
 @app.get("/")
