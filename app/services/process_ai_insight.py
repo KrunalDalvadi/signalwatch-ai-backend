@@ -5,6 +5,8 @@ import os
 from openai import OpenAI
 
 from app.database.models.diff import Diff
+from app.database.models.user import User
+from app.database.models.data_source import DataSource
 from app.database.session import get_session
 from app.database.repositories.ai_insight_repo import AIInsightRepository
 from app.services.prompts.ai_insight_prompt import AI_INSIGHT_SYSTEM_PROMPT
@@ -23,29 +25,7 @@ ALLOWED_CHANGE_TYPES = {"added", "removed", "modified"}
 ALLOWED_IMPACT = {"low", "medium", "high"}
 
 MAX_SECTION_LENGTH = 500
-
-
-def truncate(text: str, limit: int = MAX_SECTION_LENGTH) -> str:
-    if not text:
-        return text
-    return text[:limit]
-
-
-def build_minimal_diff_summary(diff_data: dict) -> str:
-    lines = []
-
-    for m in diff_data.get("modified", [])[:2]:
-        before = truncate(m.get("before", ""))
-        after = truncate(m.get("after", ""))
-        lines.append(f"MODIFIED:\nBefore: {before}\nAfter: {after}\n")
-
-    for a in diff_data.get("added", [])[:2]:
-        lines.append(f"ADDED:\n{truncate(a)}\n")
-
-    for r in diff_data.get("removed", [])[:2]:
-        lines.append(f"REMOVED:\n{truncate(r)}\n")
-
-    return "\n".join(lines)
+MAX_TOTAL_DIFF_CHARS = 1200
 
 
 def validate_ai_output(data: dict) -> dict:
@@ -81,6 +61,54 @@ def validate_ai_output(data: dict) -> dict:
     return data
 
 
+def build_minimal_diff_summary(diff_data: dict) -> str:
+    sections = []
+    total_length = 0
+
+    def add_block(label, content):
+        nonlocal total_length
+        if not content:
+            return
+        block = f"{label}:\n{content[:400]}\n"
+        if total_length + len(block) <= MAX_TOTAL_DIFF_CHARS:
+            sections.append(block)
+            total_length += len(block)
+
+    for m in diff_data.get("modified", [])[:1]:
+        combined = f"Before: {m.get('before','')}\nAfter: {m.get('after','')}"
+        add_block("MODIFIED", combined)
+
+    for a in diff_data.get("added", [])[:1]:
+        add_block("ADDED", a)
+
+    for r in diff_data.get("removed", [])[:1]:
+        add_block("REMOVED", r)
+
+    return "\n".join(sections)
+
+
+def generate_local_insight(diff_data: dict) -> dict:
+    # fallback when AI fails
+    if diff_data.get("pricing_changes"):
+        category = "pricing"
+    elif diff_data.get("feature_changes"):
+        category = "features"
+    elif diff_data.get("messaging_shifts"):
+        category = "messaging"
+    else:
+        category = "other"
+
+    return {
+        "summary": "Automated rule-based insight generated due to AI credit limit.",
+        "category": category,
+        "change_type": "modified",
+        "impact_level": "medium",
+        "urgency_score": 3,
+        "strategic_implication": "Review competitor change and assess strategic alignment.",
+        "confidence": 0.6,
+    }
+
+
 def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
     if not diff_data:
         return {"status": "no_diff_data"}
@@ -97,32 +125,45 @@ def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
     )
 
     messages = [
-        {"role": "system", "content": AI_INSIGHT_SYSTEM_PROMPT},
+        {
+            "role": "system",
+            "content": AI_INSIGHT_SYSTEM_PROMPT[:1200],
+        },
         {
             "role": "user",
-            "content": f"Here is the detected website change diff:\n{safe_diff}",
+            "content": f"Website change detected:\n{safe_diff}\n\nReturn JSON only.",
         },
     ]
 
-    response = client.chat.completions.create(
-        model="openai/gpt-4.1",
-        messages=messages,
-        temperature=0.2,
-        max_tokens=120,
-    )
+    try:
+        response = client.chat.completions.create(
+            model="openai/gpt-4o-mini",
+            messages=messages,
+            temperature=0.2,
+            max_tokens=60,
+        )
 
-    raw_output = response.choices[0].message.content
+        raw_output = response.choices[0].message.content
+        parsed = json.loads(raw_output)
+        validated = validate_ai_output(parsed)
 
-    parsed = json.loads(raw_output)
-    validated = validate_ai_output(parsed)
+    except Exception as e:
+        print("OpenRouter failed, using local fallback:", str(e))
+        validated = generate_local_insight(diff_data)
+        raw_output = json.dumps(validated)
 
     db = get_session()
 
     try:
-        # 1️⃣ Store AI Insight
+        diff = db.query(Diff).filter(Diff.id == diff_id).first()
+        data_source = (
+            db.query(DataSource).filter(DataSource.id == diff.data_source_id).first()
+        )
+        org = data_source.project.organization
         insight = AIInsightRepository.create(
             db=db,
             diff_id=diff_id,
+            org_id=org.id,
             summary=validated["summary"],
             category=validated["category"],
             change_type=validated["change_type"],
@@ -133,19 +174,20 @@ def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
             raw_ai_output=raw_output,
         )
 
-        # 2️⃣ Get Diff → DataSource → Project → Org dynamically
-        diff = db.query(Diff).get(diff_id)
-        data_source = diff.new_snapshot.data_source
-        project = data_source.project
-        org = project.organization
+        if not diff:
+            return {"status": "insight_created_no_diff"}
 
-        # 3️⃣ Generate Signal (org-scoped, rule-based)
+        if not data_source or not data_source.project:
+            return {"status": "insight_created_no_project"}
+
+        if not org:
+            return {"status": "insight_created_no_org"}
+
         generate_signal(
             db=db,
             insight=insight,
-            org_id=org.id,
             page_url=data_source.url,
-            recipient_email=None,  # can wire later per-user
+            org_id=org.id,
         )
 
         return {"status": "ai_insight_created"}

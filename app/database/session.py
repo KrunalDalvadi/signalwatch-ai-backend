@@ -15,6 +15,7 @@ from app.database.models.notification import Notification
 from app.database.models.data_source import DataSource
 from app.database.models.project import Project
 from app.database.models.alert import Alert
+from app.database.models.report import Report
 
 load_dotenv()
 

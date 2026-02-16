@@ -1,5 +1,5 @@
 from app.database.base import Base
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
 from sqlalchemy.sql import func
 
 
@@ -9,4 +9,7 @@ class User(Base):
     id = Column(Integer, primary_key=True)
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
+
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())

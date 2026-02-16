@@ -14,28 +14,19 @@ def calculate_severity(insight) -> str:
     return "low"
 
 
-def matches_alert_rule(alert, insight, page_url: str | None) -> bool:
-    if alert.alert_type == "pricing" and insight.category == "pricing":
-        return True
-
-    if alert.alert_type == "feature" and insight.category == "features":
-        return True
-
-    if alert.alert_type == "messaging" and insight.category == "messaging":
-        return True
-
-    if alert.alert_type == "page" and page_url:
-        return alert.page_url in page_url
-
-    return False
+SEVERITY_ORDER = {
+    "low": 1,
+    "medium": 2,
+    "high": 3,
+    "critical": 4,
+}
 
 
 def generate_signal(
-    db: Session,
+    db,
     insight,
     org_id: int,
     page_url: str | None = None,
-    recipient_email: str | None = None,
 ):
 
     severity = calculate_severity(insight)
@@ -56,8 +47,24 @@ def generate_signal(
     alerts = AlertRepository.get_active_by_org(db, org_id)
 
     for alert in alerts:
-        if matches_alert_rule(alert, insight, page_url):
-            if recipient_email:
-                notify_on_signal(db, signal, recipient_email)
+
+        if alert.alert_type == "pricing" and insight.category != "pricing":
+            continue
+
+        if alert.alert_type == "feature" and insight.category != "features":
+            continue
+
+        if alert.alert_type == "messaging" and insight.category != "messaging":
+            continue
+
+        if alert.alert_type == "page":
+            if not page_url or alert.page_url not in page_url:
+                continue
+
+        if SEVERITY_ORDER[severity] < SEVERITY_ORDER.get(alert.min_severity, 2):
+            continue
+
+        if alert.recipient_email:
+            notify_on_signal(db, signal, alert.recipient_email)
 
     return signal

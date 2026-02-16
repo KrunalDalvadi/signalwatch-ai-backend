@@ -18,3 +18,5 @@ class Alert(Base):
     is_active = Column(Boolean, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    recipient_email = Column(String, nullable=True)
+    min_severity = Column(String, default="medium")

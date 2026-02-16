@@ -10,6 +10,8 @@ router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 def create_alert(
     org_id: int,
     alert_type: str,
+    recipient_email: str,
+    min_severity: str = "medium",
     category: str | None = None,
     page_url: str | None = None,
     db: Session = Depends(get_session),
@@ -18,6 +20,8 @@ def create_alert(
         org_id=org_id,
         alert_type=alert_type,
         category=category,
+        min_severity=min_severity,
+        recipient_email=recipient_email,
         page_url=page_url,
         is_active=True,
     )

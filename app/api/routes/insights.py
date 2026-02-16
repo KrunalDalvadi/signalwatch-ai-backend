@@ -24,7 +24,7 @@ def list_insights(
             db.query(AIInsight)
             .filter(
                 AIInsight.urgency_score >= min_urgency,
-                AIInsight.org_id == ctx["org_id"],
+                AIInsight.org_id == ctx.org_id,
             )
             .order_by(AIInsight.created_at.desc())
             .limit(limit)
