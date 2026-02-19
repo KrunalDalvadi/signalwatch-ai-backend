@@ -18,7 +18,6 @@ def user_signup(email: str, password: str, org: str):
         if db.query(User).filter(User.email == email).first():
             raise HTTPException(status_code=400, detail="Email already registered")
 
-        # Check or create organization
         organization = db.query(Organization).filter(Organization.name == org).first()
 
         if not organization:
@@ -29,17 +28,15 @@ def user_signup(email: str, password: str, org: str):
             db.add(organization)
             db.flush()
 
-        # Create user WITH org_id assigned
         user = User(
             email=email,
             password_hash=hash_password(password),
-            org_id=organization.id,  # ✅ IMPORTANT FIX
+            org_id=organization.id,
         )
 
         db.add(user)
         db.flush()
 
-        # Create membership
         membership = Membership(
             user_id=user.id,
             organization_id=organization.id,

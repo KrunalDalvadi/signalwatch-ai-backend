@@ -11,10 +11,10 @@ def start_scheduler():
         return
 
     scheduler.add_job(
-        # run_daily_crawl,
-        run_weekly_reports,
+        run_daily_crawl,
+        # run_weekly_reports,
         trigger="interval",
-        minutes=1,
+        minutes=60,
         # weeks=1,
         max_instances=1,
         coalesce=True,

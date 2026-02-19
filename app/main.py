@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.security import HTTPBearer
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.scheduler import start_scheduler
 from app.scrapers.page_scraper import close_browser
@@ -46,6 +47,14 @@ app.include_router(alerts_router)
 app.include_router(signals_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")
