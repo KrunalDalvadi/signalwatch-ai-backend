@@ -32,5 +32,13 @@ def create_data_source(
 
 
 @router.get("")
-def list_data_sources(db: Session = Depends(get_session)):
-    return db.query(DataSource).all()
+def list_data_sources(
+    db: Session = Depends(get_session),
+    current_user=Depends(get_current_context),
+):
+    return (
+        db.query(DataSource)
+        .join(Project)
+        .filter(Project.org_id == current_user.org_id)
+        .all()
+    )
