@@ -3,6 +3,7 @@
 import json
 import os
 from openai import OpenAI
+from app.core.encryption import decrypt_value
 
 from app.database.models.diff import Diff
 from app.database.models.user import User
@@ -88,7 +89,6 @@ def build_minimal_diff_summary(diff_data: dict) -> str:
 
 
 def generate_local_insight(diff_data: dict) -> dict:
-    # fallback when AI fails
     if diff_data.get("pricing_changes"):
         category = "pricing"
     elif diff_data.get("feature_changes"):
@@ -115,51 +115,68 @@ def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
 
     safe_diff = build_minimal_diff_summary(diff_data)
 
-    client = OpenAI(
-        api_key=os.getenv("OPENROUTER_API_KEY"),
-        base_url="https://openrouter.ai/api/v1",
-        default_headers={
-            "HTTP-Referer": "http://localhost",
-            "X-Title": "SignalWatch AI",
-        },
-    )
-
-    messages = [
-        {
-            "role": "system",
-            "content": AI_INSIGHT_SYSTEM_PROMPT[:1200],
-        },
-        {
-            "role": "user",
-            "content": f"Website change detected:\n{safe_diff}\n\nReturn JSON only.",
-        },
-    ]
-
-    try:
-        response = client.chat.completions.create(
-            model="openai/gpt-4o-mini",
-            messages=messages,
-            temperature=0.2,
-            max_tokens=60,
-        )
-
-        raw_output = response.choices[0].message.content
-        parsed = json.loads(raw_output)
-        validated = validate_ai_output(parsed)
-
-    except Exception as e:
-        print("OpenRouter failed, using local fallback:", str(e))
-        validated = generate_local_insight(diff_data)
-        raw_output = json.dumps(validated)
-
     db = get_session()
 
     try:
         diff = db.query(Diff).filter(Diff.id == diff_id).first()
+        if not diff:
+            return {"status": "diff_not_found"}
+
         data_source = (
             db.query(DataSource).filter(DataSource.id == diff.data_source_id).first()
         )
+
+        if not data_source or not data_source.project:
+            return {"status": "no_project"}
+
         org = data_source.project.organization
+        if not org:
+            return {"status": "no_org"}
+
+        if not org.encrypted_api_key:
+            print(f"[AI SKIPPED] Org {org.id} has no API key configured")
+            validated = generate_local_insight(diff_data)
+            raw_output = json.dumps(validated)
+        else:
+            try:
+                decrypted_key = decrypt_value(org.encrypted_api_key)
+
+                client = OpenAI(
+                    api_key=decrypted_key,
+                    base_url="https://openrouter.ai/api/v1",
+                    default_headers={
+                        "HTTP-Referer": "http://localhost",
+                        "X-Title": "SignalWatch AI",
+                    },
+                )
+
+                messages = [
+                    {
+                        "role": "system",
+                        "content": AI_INSIGHT_SYSTEM_PROMPT[:1200],
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Website change detected:\n{safe_diff}\n\nReturn JSON only.",
+                    },
+                ]
+
+                response = client.chat.completions.create(
+                    model="openai/gpt-4o-mini",
+                    messages=messages,
+                    temperature=0.2,
+                    max_tokens=60,
+                )
+
+                raw_output = response.choices[0].message.content
+                parsed = json.loads(raw_output)
+                validated = validate_ai_output(parsed)
+
+            except Exception as e:
+                print("AI call failed, using fallback:", str(e))
+                validated = generate_local_insight(diff_data)
+                raw_output = json.dumps(validated)
+
         insight = AIInsightRepository.create(
             db=db,
             diff_id=diff_id,
@@ -173,15 +190,6 @@ def process_ai_insight(diff_id: int, diff_data: dict) -> dict:
             confidence=float(validated["confidence"]),
             raw_ai_output=raw_output,
         )
-
-        if not diff:
-            return {"status": "insight_created_no_diff"}
-
-        if not data_source or not data_source.project:
-            return {"status": "insight_created_no_project"}
-
-        if not org:
-            return {"status": "insight_created_no_org"}
 
         generate_signal(
             db=db,
