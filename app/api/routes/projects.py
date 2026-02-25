@@ -7,6 +7,13 @@ from app.auth.context import CurrentContext
 from app.services.process_reachability import validate_reachable
 from app.services.process_tags import normalize_tags
 
+from datetime import datetime, timedelta
+from sqlalchemy import func
+from app.database.models.ai_insight import AIInsight
+from app.database.models.diff import Diff
+from app.database.models.data_source import DataSource
+from app.database.models.snapshot import Snapshot
+
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 
@@ -72,3 +79,109 @@ def project_insights(
     )
 
     return insights
+
+
+@router.get("/{project_id}/overview")
+def project_overview(
+    project_id: int,
+    db: Session = Depends(get_session),
+    context: CurrentContext = Depends(get_current_context),
+):
+    project = (
+        db.query(Project)
+        .filter(Project.id == project_id, Project.org_id == context.org_id)
+        .first()
+    )
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+
+    # Base insight query
+    insights_query = (
+        db.query(AIInsight)
+        .join(Diff, AIInsight.diff_id == Diff.id)
+        .join(DataSource, Diff.data_source_id == DataSource.id)
+        .filter(DataSource.project_id == project_id)
+    )
+
+    insights = insights_query.order_by(AIInsight.created_at.desc()).all()
+
+    recent_insights = insights_query.filter(
+        AIInsight.created_at >= seven_days_ago
+    ).all()
+
+    total_signals = len(recent_insights)
+
+    avg_score = (
+        round(sum(i.urgency_score for i in insights) / len(insights), 2)
+        if insights
+        else 0
+    )
+
+    # Category breakdown
+    category_counts = {}
+    for i in recent_insights:
+        category_counts[i.category] = category_counts.get(i.category, 0) + 1
+
+    # Timeline (daily count)
+    timeline = (
+        db.query(
+            func.date(AIInsight.created_at),
+            func.count(AIInsight.id),
+        )
+        .join(Diff, AIInsight.diff_id == Diff.id)
+        .join(DataSource, Diff.data_source_id == DataSource.id)
+        .filter(
+            DataSource.project_id == project_id,
+            AIInsight.created_at >= seven_days_ago,
+        )
+        .group_by(func.date(AIInsight.created_at))
+        .all()
+    )
+
+    # Last crawled
+    last_snapshot = (
+        db.query(Snapshot)
+        .join(DataSource)
+        .filter(DataSource.project_id == project_id)
+        .order_by(Snapshot.created_at.desc())
+        .first()
+    )
+
+    # Data sources
+    data_sources = (
+        db.query(DataSource).filter(DataSource.project_id == project_id).all()
+    )
+
+    return {
+        "header": {
+            "name": project.name,
+            "domain": project.domain,
+            "last_crawled": last_snapshot.created_at if last_snapshot else None,
+            "total_signals": total_signals,
+            "avg_score": avg_score,
+        },
+        "feed": [
+            {
+                "id": i.id,
+                "summary": i.summary,
+                "category": i.category,
+                "impact_level": i.impact_level,
+                "urgency_score": i.urgency_score,
+                "created_at": i.created_at,
+            }
+            for i in insights
+        ],
+        "category_breakdown": category_counts,
+        "timeline": [{"date": str(d), "count": c} for d, c in timeline],
+        "data_sources": [
+            {
+                "id": ds.id,
+                "url": ds.url,
+                "is_active": ds.is_active,
+                "created_at": ds.created_at,
+            }
+            for ds in data_sources
+        ],
+    }

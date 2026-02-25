@@ -16,6 +16,7 @@ from app.api.routes.signals import router as signals_router
 from app.api.routes.notifications import router as notifications_router
 from app.api.routes.reports import router as reports_router
 from app.api.routes.api_key_routes import router as api_key_router
+from app.api.routes.dashboard import router as dashboard_router
 
 
 @asynccontextmanager
@@ -60,6 +61,7 @@ app.include_router(signals_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(api_key_router, prefix="/api")
+app.include_router(dashboard_router, prefix="/api")
 
 
 @app.get("/")
