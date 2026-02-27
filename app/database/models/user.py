@@ -11,5 +11,5 @@ class User(Base):
     password_hash = Column(String, nullable=False)
 
     org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True)
-
+    token_version = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

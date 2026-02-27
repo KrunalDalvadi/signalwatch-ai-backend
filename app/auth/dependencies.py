@@ -15,6 +15,7 @@ def get_current_context(
 
     try:
         payload = decode_access_token(token)
+
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

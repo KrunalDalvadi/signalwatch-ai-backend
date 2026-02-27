@@ -14,7 +14,7 @@ def start_scheduler():
         run_daily_crawl,
         # run_weekly_reports,
         trigger="interval",
-        minutes=2,
+        minutes=60,
         # weeks=1,
         max_instances=1,
         coalesce=True,

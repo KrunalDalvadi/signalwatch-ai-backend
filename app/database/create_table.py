@@ -19,6 +19,7 @@ from app.database.models.data_source import DataSource
 from app.database.models.project import Project
 from app.database.models.alert import Alert
 from app.database.models.report import Report
+from app.database.models.used_reset_token import UsedResetToken
 
 
 if __name__ == "__main__":

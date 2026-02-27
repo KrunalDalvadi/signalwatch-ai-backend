@@ -5,6 +5,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
 from email import encoders
 from app.core.config import settings
+from fastapi_mail import FastMail, MessageSchema, ConnectionConfig
+from pydantic import EmailStr
 
 
 def send_email(
@@ -14,14 +16,14 @@ def send_email(
     attachment_path: str | None = None,
 ):
 
-    print(f"🚀 Preparing email to {to_email}")
+    print(f"Preparing email to {to_email}")
 
     msg = MIMEMultipart()
     msg["From"] = settings.EMAIL_FROM
     msg["To"] = to_email
     msg["Subject"] = subject
 
-    msg.attach(MIMEText(body, "plain"))
+    msg.attach(MIMEText(body, "html"))
 
     if attachment_path and os.path.exists(attachment_path):
         print(f"📎 Attaching file {attachment_path}")
@@ -47,8 +49,8 @@ def send_email(
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
 
-        print("📨 Email successfully sent")
+        print("Email successfully sent")
 
     except Exception as e:
-        print("❌ SMTP ERROR:", str(e))
+        print("SMTP ERROR:", str(e))
         raise
