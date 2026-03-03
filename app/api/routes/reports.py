@@ -2,15 +2,75 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database.session import get_session
 from app.database.models.report import Report
+from app.auth.dependencies import get_current_context
+from app.database.models.user import User
+from app.services.report_engine import generate_weekly_report
+from fastapi.responses import FileResponse
+import os
+from datetime import datetime, timedelta
+from app.core.redis_client import redis_client
+import json
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 
-@router.get("/{org_id}")
-def list_reports(org_id: int, db: Session = Depends(get_session)):
+@router.get("/")
+def list_reports(
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_context),
+):
     return (
         db.query(Report)
-        .filter(Report.org_id == org_id)
+        .filter(Report.org_id == current_user.org_id)
         .order_by(Report.created_at.desc())
         .all()
+    )
+
+
+@router.post("/generate")
+def queue_report(
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_context),
+):
+    period_end = datetime.utcnow()
+    period_start = period_end - timedelta(days=7)
+
+    report = Report(
+        org_id=current_user.org_id,
+        period_start=period_start,
+        period_end=period_end,
+        status="processing",
+    )
+
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+
+    redis_client.rpush(
+        "report_queue",
+        json.dumps({"report_id": report.id, "org_id": current_user.org_id}),
+    )
+
+    return report
+
+
+@router.get("/{report_id}/download")
+def download_report(
+    report_id: int,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_context),
+):
+    report = (
+        db.query(Report)
+        .filter(Report.id == report_id, Report.org_id == current_user.org_id)
+        .first()
+    )
+
+    if not report or not report.pdf_path:
+        return {"message": "Report not found"}
+
+    return FileResponse(
+        report.pdf_path,
+        media_type="application/pdf",
+        filename=os.path.basename(report.pdf_path),
     )

@@ -20,5 +20,5 @@ class Report(Base):
     messaging_changes = Column(Integer, nullable=False)
 
     pdf_path = Column(String, nullable=True)
-
+    status = Column(String, default="processing", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
