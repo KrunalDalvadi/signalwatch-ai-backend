@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.security import HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 
+
 from app.core.scheduler import start_scheduler
 from app.scrapers.page_scraper import close_browser
 
@@ -17,6 +18,10 @@ from app.api.routes.notifications import router as notifications_router
 from app.api.routes.reports import router as reports_router
 from app.api.routes.api_key_routes import router as api_key_router
 from app.api.routes.dashboard import router as dashboard_router
+from app.api.routes.current_user import router as current_user_router
+from app.api.routes.billing import router as billing_router
+from app.api.routes.public_api import router as public_api_router
+from app.api.routes.notification_settings import router as notification_settings_router
 
 
 @asynccontextmanager
@@ -62,6 +67,10 @@ app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(api_key_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
+app.include_router(current_user_router)
+app.include_router(billing_router)
+app.include_router(public_api_router)
+app.include_router(notification_settings_router, prefix="/api")
 
 
 @app.get("/")

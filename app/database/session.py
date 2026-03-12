@@ -17,6 +17,8 @@ from app.database.models.project import Project
 from app.database.models.alert import Alert
 from app.database.models.report import Report
 from app.database.models.used_reset_token import UsedResetToken
+from app.database.models.notification_settings import NotificationSettings
+
 
 load_dotenv()
 
@@ -30,7 +32,13 @@ def get_database_url() -> str:
     return f"postgresql://{user}:{password}@{host}:{port}/{db}"
 
 
-engine = create_engine(get_database_url())
+engine = create_engine(
+    get_database_url(),
+    pool_size=20,
+    max_overflow=40,
+    pool_timeout=30,
+    pool_recycle=1800,
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

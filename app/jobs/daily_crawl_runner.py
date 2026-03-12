@@ -32,7 +32,7 @@ def run_daily_crawl():
             try:
                 process_snapshot(data_source_id=ds.id)
             except Exception as e:
-                print(f" Crawl failed for {ds.id}: {str(e)}")
+                print(f"Scan failed for {ds.url}: {e}")
 
         print("✅ Crawl cycle completed")
 

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from jose import jwt, JWTError
 import os
+from fastapi import HTTPException
 from passlib.context import CryptContext
 
 SECRET_KEY = os.getenv("JWT_SECRET", "dev-secret")
@@ -29,7 +30,7 @@ def decode_access_token(token: str):
         return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
     except JWTError:
-        raise Exception("Invalid or expired token")
+        raise HTTPException(status_code=401, detail="Token expired")
 
 
 def hash_password(password: str) -> str:

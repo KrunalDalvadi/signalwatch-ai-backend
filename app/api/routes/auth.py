@@ -29,7 +29,7 @@ reset_attempts = defaultdict(list)
 
 
 @router.post("/signup")
-def user_signup(email: str, password: str, org: str):
+def user_signup(email: str, password: str, org: str, first_name: str, last_name: str):
     db: Session = get_session()
     try:
         if db.query(User).filter(User.email == email).first():
@@ -47,6 +47,8 @@ def user_signup(email: str, password: str, org: str):
 
         user = User(
             email=email,
+            first_name=first_name,
+            last_name=last_name,
             password_hash=hash_password(password),
             org_id=organization.id,
         )

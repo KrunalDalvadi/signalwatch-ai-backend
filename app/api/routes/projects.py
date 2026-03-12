@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from app.database.models.organization import Organization
 from app.database.session import get_session
 from app.database.models.project import Project
 from app.auth.dependencies import get_current_context
 from app.auth.context import CurrentContext
+from app.services import process_snapshot
 from app.services.process_reachability import validate_reachable
 from app.services.process_tags import normalize_tags
 
@@ -13,6 +15,7 @@ from app.database.models.ai_insight import AIInsight
 from app.database.models.diff import Diff
 from app.database.models.data_source import DataSource
 from app.database.models.snapshot import Snapshot
+from app.services.plan_service import PLAN_LIMITS
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -25,11 +28,27 @@ def create_project(
     db: Session = Depends(get_session),
     context: CurrentContext = Depends(get_current_context),
 ):
+    org = db.query(Organization).filter_by(id=context.org_id).first()
+
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    limit = PLAN_LIMITS[org.plan_type]["competitors"]
+
+    current_count = db.query(Project).filter(Project.org_id == org.id).count()
+
+    if current_count >= limit:
+        raise HTTPException(
+            status_code=403,
+            detail="Competitor limit reached. Upgrade your plan.",
+        )
+
     try:
         validate_reachable(f"https://{domain}")
     except Exception:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Site not reachable"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Site not reachable",
         )
 
     project = Project(
@@ -38,9 +57,11 @@ def create_project(
         org_id=context.org_id,
         tags=normalize_tags(tags),
     )
+
     db.add(project)
     db.commit()
     db.refresh(project)
+
     return project
 
 
@@ -97,7 +118,6 @@ def project_overview(
 
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
-    # Base insight query
     insights_query = (
         db.query(AIInsight)
         .join(Diff, AIInsight.diff_id == Diff.id)
@@ -119,12 +139,10 @@ def project_overview(
         else 0
     )
 
-    # Category breakdown
     category_counts = {}
     for i in recent_insights:
         category_counts[i.category] = category_counts.get(i.category, 0) + 1
 
-    # Timeline (daily count)
     timeline = (
         db.query(
             func.date(AIInsight.created_at),
@@ -140,7 +158,6 @@ def project_overview(
         .all()
     )
 
-    # Last crawled
     last_snapshot = (
         db.query(Snapshot)
         .join(DataSource)
@@ -149,7 +166,6 @@ def project_overview(
         .first()
     )
 
-    # Data sources
     data_sources = (
         db.query(DataSource).filter(DataSource.project_id == project_id).all()
     )
@@ -185,3 +201,35 @@ def project_overview(
             for ds in data_sources
         ],
     }
+
+
+@router.post("/{project_id}/scan")
+def scan_project(
+    project_id: int,
+    db: Session = Depends(get_session),
+    context: CurrentContext = Depends(get_current_context),
+):
+    project = (
+        db.query(Project)
+        .filter(Project.id == project_id, Project.org_id == context.org_id)
+        .first()
+    )
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    data_sources = (
+        db.query(DataSource)
+        .filter(DataSource.project_id == project_id, DataSource.is_active == True)
+        .all()
+    )
+
+    from app.services.process_snapshot import process_snapshot
+
+    for ds in data_sources:
+        try:
+            process_snapshot(data_source_id=ds.id)
+        except Exception as e:
+            print(f"Scan failed for {ds.url}: {e}")
+
+    return {"message": "Scan completed"}

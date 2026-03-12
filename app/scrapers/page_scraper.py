@@ -1,3 +1,4 @@
+import playwright
 from playwright.sync_api import sync_playwright, TimeoutError
 import random
 import time
@@ -15,30 +16,16 @@ _browser = None
 
 
 def get_browser(proxy: dict | None = None):
-    global _playwright, _browser
-
-    # If browser exists, check if it's alive
-    if _browser:
-        try:
-            # lightweight health check
-            _browser.contexts
-            return _browser
-        except:
-            print("⚠ Browser instance dead. Relaunching...")
-            _browser = None
-
-    # Launch new browser
-    if not _playwright:
-        _playwright = sync_playwright().start()
+    playwright = sync_playwright().start()
 
     launch_args = {"headless": True}
+
     if proxy:
         launch_args["proxy"] = proxy
 
-    print("🚀 Launching browser instance")
-    _browser = _playwright.chromium.launch(**launch_args)
+    browser = playwright.chromium.launch(**launch_args)
 
-    return _browser
+    return playwright, browser
 
 
 def close_browser():
@@ -136,10 +123,9 @@ def _scrape_once(url: str, proxy: dict | None = None, respect_robots=True) -> di
         if not is_allowed_by_robots(url):
             raise Exception(f"Blocked by robots.txt: {url}")
 
-    browser = get_browser(proxy)
+    playwright, browser = get_browser(proxy)
 
     context = browser.new_context(user_agent=random.choice(USER_AGENTS))
-
     page = context.new_page()
 
     page.goto(url, wait_until="domcontentloaded", timeout=30000)
@@ -151,6 +137,8 @@ def _scrape_once(url: str, proxy: dict | None = None, respect_robots=True) -> di
     content = page.locator("body").inner_text()
 
     context.close()
+    browser.close()
+    playwright.stop()
 
     return {
         "url": url,
