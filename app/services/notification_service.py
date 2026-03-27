@@ -24,8 +24,12 @@ def notify_on_signal(db: Session, signal, recipient_email: str):
 
     try:
         subject = f"[{signal.severity.upper()}] SignalWatch AI Alert"
-        body = f"""
+        body = f"""SignalWatch AI detected a new competitor change.
+
 Severity: {signal.severity.upper()}
+
+Title:
+{signal.title}
 
 Summary:
 {signal.summary}
@@ -33,7 +37,7 @@ Summary:
 Please log in to SignalWatch AI for full details.
 """
 
-        send_email(recipient_email, subject, body)
+        send_email(recipient_email, subject, body, is_html=False)
 
         notification.status = "sent"
         notification.sent_at = datetime.utcnow()

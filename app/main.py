@@ -22,6 +22,7 @@ from app.api.routes.current_user import router as current_user_router
 from app.api.routes.billing import router as billing_router
 from app.api.routes.public_api import router as public_api_router
 from app.api.routes.notification_settings import router as notification_settings_router
+from app.api.routes.competitors import router as competitors_router
 
 
 @asynccontextmanager
@@ -71,6 +72,7 @@ app.include_router(current_user_router)
 app.include_router(billing_router)
 app.include_router(public_api_router)
 app.include_router(notification_settings_router, prefix="/api")
+app.include_router(competitors_router)
 
 
 @app.get("/")

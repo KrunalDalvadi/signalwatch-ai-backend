@@ -39,6 +39,11 @@ def queue_report(
         org_id=current_user.org_id,
         period_start=period_start,
         period_end=period_end,
+        total_changes=0,
+        high_severity_count=0,
+        pricing_changes=0,
+        feature_changes=0,
+        messaging_changes=0,
         status="processing",
     )
 
@@ -46,10 +51,16 @@ def queue_report(
     db.commit()
     db.refresh(report)
 
-    redis_client.rpush(
-        "report_queue",
-        json.dumps({"report_id": report.id, "org_id": current_user.org_id}),
-    )
+    try:
+        redis_client.rpush(
+            "report_queue",
+            json.dumps({"report_id": report.id, "org_id": current_user.org_id}),
+        )
+    except Exception as e:
+        print(f"❌ Redis push failed: {e}")
+        report.status = "failed"
+        db.commit()
+        return {"error": "Report queue unavailable", "report_id": report.id}
 
     return report
 
@@ -68,6 +79,9 @@ def download_report(
 
     if not report or not report.pdf_path:
         return {"message": "Report not found"}
+
+    if not os.path.exists(report.pdf_path):
+        return {"message": "PDF file not found on disk"}
 
     return FileResponse(
         report.pdf_path,

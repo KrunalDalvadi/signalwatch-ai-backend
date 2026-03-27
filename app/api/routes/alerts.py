@@ -1,28 +1,59 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.database.models.competitor import Competitor
+from app.database.models.user import User
 from app.database.session import get_session
 from app.database.models.alert import Alert
+from app.auth.dependencies import get_current_context
+from app.auth.context import CurrentContext
+from app.schemas.alert import AlertCreate
+from app.services.notification_service import notify_on_signal
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
 
+# FIX: all routes now require authentication and use current_user.org_id
+# previously org_id was a plain query param — any user could access any org's alerts
+
+# routes/alerts.py
+
+
 @router.post("")
 def create_alert(
-    org_id: int,
-    alert_type: str,
-    recipient_email: str,
-    min_severity: str = "medium",
-    category: str | None = None,
-    page_url: str | None = None,
+    payload: AlertCreate,
     db: Session = Depends(get_session),
+    current_user: CurrentContext = Depends(get_current_context),
 ):
+    # ✅ Validate user
+    user = db.query(User).filter(User.id == current_user.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # ✅ Validate competitor_id (CRITICAL FIX)
+    if payload.competitor_id:
+        competitor = (
+            db.query(Competitor)
+            .filter(
+                Competitor.id == payload.competitor_id,
+                Competitor.org_id == current_user.org_id,
+            )
+            .first()
+        )
+
+        if not competitor:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid competitor selected",
+            )
+
+    # ✅ Create alert safely
     alert = Alert(
-        org_id=org_id,
-        alert_type=alert_type,
-        category=category,
-        min_severity=min_severity,
-        recipient_email=recipient_email,
-        page_url=page_url,
+        org_id=current_user.org_id,
+        competitor_id=payload.competitor_id,
+        alert_type=payload.alert_type,
+        min_severity=payload.min_severity,
+        recipient_email=user.email,
+        page_url=payload.page_url,
         is_active=True,
     )
 
@@ -33,16 +64,27 @@ def create_alert(
     return alert
 
 
-@router.get("/{org_id}")
-def list_alerts(org_id: int, db: Session = Depends(get_session)):
-    return db.query(Alert).filter(Alert.org_id == org_id).all()
+@router.get("")
+def list_alerts(
+    db: Session = Depends(get_session),
+    current_user: CurrentContext = Depends(get_current_context),
+):
+    return db.query(Alert).filter(Alert.org_id == current_user.org_id).all()
 
 
 @router.patch("/{alert_id}/toggle")
-def toggle_alert(alert_id: int, db: Session = Depends(get_session)):
-    alert = db.query(Alert).get(alert_id)
+def toggle_alert(
+    alert_id: int,
+    db: Session = Depends(get_session),
+    current_user: CurrentContext = Depends(get_current_context),
+):
+    alert = (
+        db.query(Alert)
+        .filter(Alert.id == alert_id, Alert.org_id == current_user.org_id)
+        .first()
+    )
     if not alert:
-        return {"error": "Alert not found"}
+        raise HTTPException(status_code=404, detail="Alert not found")
 
     alert.is_active = not alert.is_active
     db.commit()
@@ -51,12 +93,71 @@ def toggle_alert(alert_id: int, db: Session = Depends(get_session)):
 
 
 @router.delete("/{alert_id}")
-def delete_alert(alert_id: int, db: Session = Depends(get_session)):
-    alert = db.query(Alert).get(alert_id)
+def delete_alert(
+    alert_id: int,
+    db: Session = Depends(get_session),
+    current_user: CurrentContext = Depends(get_current_context),
+):
+    alert = (
+        db.query(Alert)
+        .filter(Alert.id == alert_id, Alert.org_id == current_user.org_id)
+        .first()
+    )
     if not alert:
-        return {"error": "Alert not found"}
+        raise HTTPException(status_code=404, detail="Alert not found")
 
     db.delete(alert)
     db.commit()
 
     return {"status": "deleted"}
+
+
+@router.post("/test")
+def test_alert(
+    db: Session = Depends(get_session),
+    current_user: CurrentContext = Depends(get_current_context),
+):
+    """
+    Simulates a signal to test alert delivery.
+    """
+
+    class DummySignal:
+        id = 9999
+        severity = "medium"
+        summary = "Test alert: competitor made a feature update"
+        title = "🧪 Test Signal"
+        competitor_id = None  # treat as global
+
+    alerts = (
+        db.query(Alert)
+        .filter(Alert.org_id == current_user.org_id, Alert.is_active == True)
+        .all()
+    )
+
+    results = []
+
+    for alert in alerts:
+        reason = None
+
+        # Severity check
+        SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+        if SEVERITY_ORDER["medium"] < SEVERITY_ORDER.get(alert.min_severity, 1):
+            reason = "severity too low"
+
+        # Competitor check
+        if alert.competitor_id:
+            reason = "competitor mismatch"
+
+        if reason:
+            results.append(
+                {"alert_id": alert.id, "status": "skipped", "reason": reason}
+            )
+            continue
+
+        try:
+            notify_on_signal(db, DummySignal, alert.recipient_email)
+            results.append({"alert_id": alert.id, "status": "sent"})
+        except Exception as e:
+            results.append({"alert_id": alert.id, "status": "failed", "error": str(e)})
+
+    return {"results": results}

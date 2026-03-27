@@ -52,9 +52,13 @@ def generate_weekly_report(db: Session, org_id: int):
     db.commit()
     db.refresh(report)
 
-    pdf_path = generate_weekly_pdf(report, insights)
-    report.pdf_path = pdf_path
-    db.commit()
+    try:
+        pdf_path = generate_weekly_pdf(report, insights)
+        report.pdf_path = pdf_path
+        db.commit()
+    except Exception as e:
+        print(f"❌ PDF generation failed: {e}")
+        pdf_path = None
 
     users = db.query(User).filter(User.org_id == org_id).all()
 
@@ -63,9 +67,6 @@ def generate_weekly_report(db: Session, org_id: int):
     if not users:
         print("❌ No users found for weekly email.")
         return report
-
-    for user in users:
-        print(f"📧 Sending weekly report to {user.email}")
 
     subject = "📊 Weekly Competitive Intelligence Report"
     body = f"""
@@ -80,16 +81,17 @@ Messaging Changes: {messaging_changes}
 Please see attached PDF for full breakdown.
 """
 
-    try:
-        send_email(
-            user.email,
-            subject,
-            body,
-            attachment_path=pdf_path,
-        )
-        print("✅ Weekly email sent successfully")
-
-    except Exception as e:
-        print("❌ Weekly email failed:", str(e))
+    for user in users:
+        print(f"📧 Sending weekly report to {user.email}")
+        try:
+            send_email(
+                user.email,
+                subject,
+                body,
+                attachment_path=pdf_path,
+            )
+            print(f"✅ Weekly email sent to {user.email}")
+        except Exception as e:
+            print(f"❌ Weekly email failed for {user.email}: {e}")
 
     return report

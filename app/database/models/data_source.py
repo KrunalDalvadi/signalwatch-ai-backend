@@ -22,3 +22,10 @@ class DataSource(Base):
         "Project",
         back_populates="data_sources",
     )
+    type = Column(String, default="page")
+
+    frequency = Column(String, default="daily")
+
+    last_crawled_at = Column(DateTime, nullable=True)
+    last_status = Column(String, default="idle")
+    error_message = Column(String, nullable=True)

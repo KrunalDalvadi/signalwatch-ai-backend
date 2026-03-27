@@ -10,15 +10,26 @@ def start_scheduler():
     if scheduler.running:
         return
 
+    # Daily crawl — runs every 60 minutes
     scheduler.add_job(
         run_daily_crawl,
-        # run_weekly_reports,
         trigger="interval",
         minutes=60,
-        # weeks=1,
         max_instances=1,
         coalesce=True,
         misfire_grace_time=300,
+        id="daily_crawl",
+    )
+
+    # FIX: Weekly report job — was commented out, now enabled
+    scheduler.add_job(
+        run_weekly_reports,
+        trigger="interval",
+        weeks=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+        id="weekly_reports",
     )
 
     scheduler.start()

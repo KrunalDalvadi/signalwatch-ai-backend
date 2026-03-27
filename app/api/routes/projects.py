@@ -16,15 +16,21 @@ from app.database.models.diff import Diff
 from app.database.models.data_source import DataSource
 from app.database.models.snapshot import Snapshot
 from app.services.plan_service import PLAN_LIMITS
+from pydantic import BaseModel
 
-router = APIRouter(prefix="/projects", tags=["projects"])
+
+class ProjectCreate(BaseModel):
+    name: str
+    domain: str
+    tags: str | None = None
 
 
-@router.post("")
+router = APIRouter(tags=["projects"])
+
+
+@router.post("/projects")
 def create_project(
-    name: str,
-    domain: str,
-    tags: str | None = None,
+    payload: ProjectCreate,
     db: Session = Depends(get_session),
     context: CurrentContext = Depends(get_current_context),
 ):
@@ -44,7 +50,7 @@ def create_project(
         )
 
     try:
-        validate_reachable(f"https://{domain}")
+        validate_reachable(f"https://{payload.domain}")
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -52,10 +58,10 @@ def create_project(
         )
 
     project = Project(
-        name=name,
-        domain=domain,
+        name=payload.name,
+        domain=payload.domain,
         org_id=context.org_id,
-        tags=normalize_tags(tags),
+        tags=normalize_tags(payload.tags),
     )
 
     db.add(project)
@@ -65,14 +71,14 @@ def create_project(
     return project
 
 
-@router.get("")
+@router.get("/projects")
 def list_projects(
     db: Session = Depends(get_session), current_user=Depends(get_current_context)
 ):
     return db.query(Project).filter(Project.org_id == current_user.org_id).all()
 
 
-@router.get("/{project_id}/insights")
+@router.get("/projects/{project_id}/insights")
 def project_insights(
     project_id: int,
     db: Session = Depends(get_session),
@@ -102,7 +108,7 @@ def project_insights(
     return insights
 
 
-@router.get("/{project_id}/overview")
+@router.get("/projects/{project_id}/overview")
 def project_overview(
     project_id: int,
     db: Session = Depends(get_session),
@@ -203,7 +209,7 @@ def project_overview(
     }
 
 
-@router.post("/{project_id}/scan")
+@router.post("/projects/{project_id}/scan")
 def scan_project(
     project_id: int,
     db: Session = Depends(get_session),

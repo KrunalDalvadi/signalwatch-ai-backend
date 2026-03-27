@@ -10,13 +10,16 @@ class Alert(Base):
 
     org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
 
-    alert_type = Column(String, nullable=False)
+    # NEW
+    competitor_id = Column(Integer, ForeignKey("competitors.id"), nullable=True)
 
+    alert_type = Column(String, nullable=False)
     category = Column(String, nullable=True)
     page_url = Column(String, nullable=True)
 
     is_active = Column(Boolean, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
     recipient_email = Column(String, nullable=True)
     min_severity = Column(String, default="medium")

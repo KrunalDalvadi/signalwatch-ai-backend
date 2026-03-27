@@ -1,5 +1,6 @@
 # app/services/process_diff.py
 
+import json
 import re
 import hashlib
 import time
@@ -8,7 +9,9 @@ from difflib import SequenceMatcher
 
 from app.database.session import get_session
 from app.database.repositories.diff_repo import DiffRepository
-from app.services.process_ai_insight import process_ai_insight
+from app.services.process_ai_insight import (
+    process_ai_insight,
+)
 
 
 def split_into_sections(text: str) -> List[str]:
@@ -176,12 +179,63 @@ def compute_diff(old_text: str, new_text: str) -> dict:
     return structured_diff
 
 
+def generate_local_ai_like_insight(diff_data: dict) -> dict:
+    """
+    Generate deterministic insight when external AI fails.
+    Ensures the pipeline always produces an insight.
+    """
+
+    if diff_data.get("pricing_changes"):
+        category = "pricing"
+        summary = "Competitor pricing related content changed."
+        implication = "Competitor may be adjusting pricing strategy."
+    elif diff_data.get("feature_changes"):
+        category = "features"
+        summary = "Competitor feature related content changed."
+        implication = "Possible product capability update."
+    elif diff_data.get("messaging_shift"):
+        category = "messaging"
+        summary = "Competitor messaging appears to have changed."
+        implication = "Possible repositioning or marketing change."
+    elif diff_data.get("added"):
+        category = "features"
+        summary = "New section added on competitor page."
+        implication = "Competitor may be introducing new capabilities."
+    elif diff_data.get("removed"):
+        category = "other"
+        summary = "Content removed from competitor page."
+        implication = "Competitor may be discontinuing messaging or features."
+    else:
+        category = "other"
+        summary = "Minor competitor website change detected."
+        implication = "Monitor competitor activity for future updates."
+
+    return {
+        "summary": summary,
+        "category": category,
+        "change_type": "modified",
+        "impact_level": "medium",
+        "urgency_score": 3,
+        "strategic_implication": implication,
+        "confidence": 0.7,
+    }
+
+
 def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
     start = time.time()
 
     diff = compute_diff(
         old_snapshot.content,
         new_snapshot.content,
+    )
+    print(
+        "🔍 Diff summary:",
+        {
+            "added": len(diff.get("added", [])),
+            "removed": len(diff.get("removed", [])),
+            "modified": len(diff.get("modified", [])),
+            "significance_score": diff.get("significance_score"),
+        },
     )
 
     print("⏱ Diff computation time:", time.time() - start)
@@ -215,5 +269,49 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
         print("🤖 AI Insight result:", ai_result)
     except Exception as e:
         print("⚠️ AI failed but system continues:", str(e))
+        # print("⚠️ External AI failed. Using local insight generator:", str(e))
+
+        # from app.database.repositories.ai_insight_repo import AIInsightRepository
+        # from app.database.models.data_source import DataSource
+        # from app.services.signal_engine import generate_signal
+
+        # db = get_session()
+
+        # try:
+        #     data_source = (
+        #         db.query(DataSource)
+        #         .filter(DataSource.id == new_snapshot.data_source_id)
+        #         .first()
+        #     )
+
+        #     org = data_source.project.organization
+
+        #     validated = generate_local_ai_like_insight(diff_record.diff_data)
+
+        #     insight = AIInsightRepository.create(
+        #         db=db,
+        #         diff_id=diff_record.id,
+        #         org_id=org.id,
+        #         summary=validated["summary"],
+        #         category=validated["category"],
+        #         change_type=validated["change_type"],
+        #         impact_level=validated["impact_level"],
+        #         urgency_score=int(validated["urgency_score"]),
+        #         strategic_implication=validated["strategic_implication"],
+        #         confidence=float(validated["confidence"]),
+        #         raw_ai_output=json.dumps(validated),
+        #     )
+
+        #     generate_signal(
+        #         db=db,
+        #         insight=insight,
+        #         page_url=data_source.url,
+        #         org_id=org.id,
+        #     )
+
+        #     print("🤖 Local insight stored successfully")
+
+        # finally:
+        #     db.close()
 
     return {"status": "diff_created"}
