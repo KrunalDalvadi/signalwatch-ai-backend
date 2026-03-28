@@ -210,7 +210,7 @@ def project_overview(
 
 
 @router.post("/projects/{project_id}/scan")
-def scan_project(
+async def scan_project(
     project_id: int,
     db: Session = Depends(get_session),
     context: CurrentContext = Depends(get_current_context),
@@ -230,11 +230,9 @@ def scan_project(
         .all()
     )
 
-    from app.services.process_snapshot import process_snapshot
-
     for ds in data_sources:
         try:
-            process_snapshot(data_source_id=ds.id)
+            await process_snapshot(data_source_id=ds.id)
         except Exception as e:
             print(f"Scan failed for {ds.url}: {e}")
 

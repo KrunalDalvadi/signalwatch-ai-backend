@@ -255,6 +255,7 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
             data_source_id=new_snapshot.data_source_id,
             diff_data=diff,
         )
+        # return {"status": "diff_created", "diff_id": diff_record.id}
 
         print("⏱ DB store time:", time.time() - db_start)
 

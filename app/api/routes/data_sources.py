@@ -103,7 +103,7 @@ def delete_data_source(
 
 
 @router.post("/{id}/scan")
-def scan_data_source(
+async def scan_data_source(
     id: int,
     db: Session = Depends(get_session),
     current_user=Depends(get_current_context),
@@ -119,26 +119,21 @@ def scan_data_source(
         raise HTTPException(404, "Not found")
 
     try:
-        # ✅ mark crawling
         ds.last_status = "crawling"
         db.commit()
 
-        print(f"🚀 Manual scan triggered for {ds.url}")
+        print(f"Manual scan triggered for {ds.url}")
 
-        # ✅ THIS IS THE FIX (reuse your pipeline)
-        process_snapshot(data_source_id=ds.id)
+        await process_snapshot(data_source_id=ds.id)  # ← await added
 
-        # ✅ success update
         ds.last_status = "success"
         ds.last_crawled_at = datetime.utcnow()
         ds.error_message = None
 
     except Exception as e:
-        print(f"❌ Manual scan failed: {e}")
-
+        print(f"Manual scan failed: {e}")
         ds.last_status = "failed"
         ds.error_message = str(e)
 
     db.commit()
-
     return {"status": ds.last_status}

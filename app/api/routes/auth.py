@@ -69,6 +69,7 @@ def user_signup(email: str, password: str, org: str, first_name: str, last_name:
             {
                 "sub": str(user.id),
                 "org_id": str(organization.id),
+                "email": user.email,
             }
         )
 
@@ -104,6 +105,7 @@ def user_login(email: str, password: str, remember_me: bool = False):
                 "sub": str(user.id),
                 "org_id": membership.organization_id,
                 "token_version": user.token_version,
+                "email": user.email,
             },
             expires_delta=expires,
         )

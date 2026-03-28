@@ -1,16 +1,15 @@
-from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.jobs.daily_crawl_runner import run_daily_crawl
 from app.jobs.weekly_reports import run_weekly_reports
 
 
-scheduler = BackgroundScheduler()
+scheduler = AsyncIOScheduler()
 
 
 def start_scheduler():
     if scheduler.running:
         return
 
-    # Daily crawl — runs every 60 minutes
     scheduler.add_job(
         run_daily_crawl,
         trigger="interval",
@@ -21,7 +20,6 @@ def start_scheduler():
         id="daily_crawl",
     )
 
-    # FIX: Weekly report job — was commented out, now enabled
     scheduler.add_job(
         run_weekly_reports,
         trigger="interval",
@@ -33,4 +31,4 @@ def start_scheduler():
     )
 
     scheduler.start()
-    print("✅ Scheduler started safely")
+    print("Scheduler started safely")

@@ -32,4 +32,5 @@ def get_current_context(
     return CurrentContext(
         user_id=int(payload["sub"]),
         org_id=int(payload["org_id"]),
+        email=payload["email"],
     )

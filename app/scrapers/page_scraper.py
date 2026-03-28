@@ -1,11 +1,14 @@
-import playwright
-from playwright.sync_api import sync_playwright, TimeoutError
+import asyncio
 import random
-import time
 import re
+import time
 import urllib.robotparser
 from urllib.parse import urlparse
 
+from playwright.async_api import (
+    async_playwright,
+    TimeoutError as PlaywrightTimeoutError,
+)
 
 # -----------------------
 # GLOBAL PLAYWRIGHT STATE
@@ -13,31 +16,53 @@ from urllib.parse import urlparse
 
 _playwright = None
 _browser = None
+_lock = asyncio.Lock()
 
 
-def get_browser(proxy: dict | None = None):
-    playwright = sync_playwright().start()
+async def get_browser():
+    global _playwright, _browser
 
-    launch_args = {"headless": True}
+    async with _lock:
+        if _browser is None or not _browser.is_connected():
+            if _playwright is not None:
+                await _playwright.stop()
 
-    if proxy:
-        launch_args["proxy"] = proxy
+            _playwright = await async_playwright().start()
+            _browser = await _playwright.chromium.launch(
+                headless=True,
+                args=[
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                    "--single-process",
+                    "--disable-setuid-sandbox",
+                ],
+            )
 
-    browser = playwright.chromium.launch(**launch_args)
-
-    return playwright, browser
+    return _browser
 
 
 def close_browser():
+    """Called on app shutdown — schedules async cleanup."""
     global _browser, _playwright
 
-    if _browser:
-        _browser.close()
-        _browser = None
+    async def _close():
+        global _browser, _playwright
+        if _browser:
+            await _browser.close()
+            _browser = None
+        if _playwright:
+            await _playwright.stop()
+            _playwright = None
 
-    if _playwright:
-        _playwright.stop()
-        _playwright = None
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            loop.create_task(_close())
+        else:
+            loop.run_until_complete(_close())
+    except Exception as e:
+        print(f"Error closing browser: {e}")
 
 
 # -----------------------
@@ -61,17 +86,13 @@ BASE_BACKOFF = 2
 
 def normalize_text(text: str) -> str:
     text = text.lower()
-
     text = re.sub(r"\s+", " ", text)
-
     text = re.sub(r"\b\d+\b", "", text)
-
     text = re.sub(r"[^\w\s%₹$€£]", "", text)
-
     return text.strip()
 
 
-def remove_noise(page):
+async def remove_noise(page):
     selectors = [
         "script",
         "style",
@@ -89,8 +110,10 @@ def remove_noise(page):
 
     for selector in selectors:
         try:
-            page.eval_on_selector_all(selector, "els => els.forEach(el => el.remove())")
-        except:
+            await page.eval_on_selector_all(
+                selector, "els => els.forEach(el => el.remove())"
+            )
+        except Exception:
             pass
 
 
@@ -108,9 +131,8 @@ def is_allowed_by_robots(url: str, user_agent: str = "*") -> bool:
         rp.set_url(robots_url)
         rp.read()
         return rp.can_fetch(user_agent, url)
-    except:
-        # If robots.txt fails, allow crawl (safe fallback)
-        return True
+    except Exception:
+        return True  # safe fallback
 
 
 # -----------------------
@@ -118,47 +140,57 @@ def is_allowed_by_robots(url: str, user_agent: str = "*") -> bool:
 # -----------------------
 
 
-def _scrape_once(url: str, proxy: dict | None = None, respect_robots=True) -> dict:
-    if respect_robots:
-        if not is_allowed_by_robots(url):
-            raise Exception(f"Blocked by robots.txt: {url}")
+async def _scrape_once(
+    url: str, proxy: dict | None = None, respect_robots=True
+) -> dict:
+    if respect_robots and not is_allowed_by_robots(url):
+        raise Exception(f"Blocked by robots.txt: {url}")
 
-    playwright, browser = get_browser(proxy)
+    browser = await get_browser()
 
-    context = browser.new_context(user_agent=random.choice(USER_AGENTS))
-    page = context.new_page()
+    context_options = {"user_agent": random.choice(USER_AGENTS)}
+    if proxy:
+        context_options["proxy"] = proxy
 
-    page.goto(url, wait_until="domcontentloaded", timeout=30000)
-    # page.wait_for_timeout(2000)
+    context = await browser.new_context(**context_options)
 
-    remove_noise(page)
+    try:
+        page = await context.new_page()
+        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        await remove_noise(page)
 
-    title = page.title()
-    content = page.locator("body").inner_text()
+        title = await page.title()
+        content = await page.locator("body").inner_text()
 
-    context.close()
-    browser.close()
-    playwright.stop()
+        return {
+            "url": url,
+            "title": title,
+            "content": normalize_text(content),
+        }
+    except Exception as e:
+        # If browser was closed/disconnected, force-reset it so next retry gets a fresh one
+        if "closed" in str(e).lower() or "disconnected" in str(e).lower():
+            global _browser, _playwright
+            _browser = None  # forces get_browser() to relaunch on next attempt
+        raise  # re-raise so scrape_page() retry loop handles it
+    finally:
+        try:
+            await context.close()
+        except Exception:
+            pass  # context may already be dead, ignore
 
-    return {
-        "url": url,
-        "title": title,
-        "content": normalize_text(content),
-    }
 
-
-def scrape_page(url: str, proxy: dict | None = None, respect_robots=True) -> dict:
+async def scrape_page(url: str, proxy: dict | None = None, respect_robots=True) -> dict:
     for attempt in range(1, MAX_RETRIES + 1):
         try:
-            return _scrape_once(url, proxy, respect_robots)
+            return await _scrape_once(url, proxy, respect_robots)
 
-        except TimeoutError:
+        except PlaywrightTimeoutError:
             print(f"[Retry {attempt}] Timeout for {url}")
 
         except Exception as e:
-            print(f"[Retry {attempt}] Error:", e)
+            print(f"[Retry {attempt}] Error: {e}")
 
-        sleep_time = BASE_BACKOFF**attempt
-        time.sleep(sleep_time)
+        await asyncio.sleep(BASE_BACKOFF**attempt)
 
     raise Exception(f"Failed to scrape {url} after {MAX_RETRIES} attempts")

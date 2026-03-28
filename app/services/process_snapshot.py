@@ -1,5 +1,8 @@
 # app/services/process_snapshot.py
 
+import hashlib
+from difflib import SequenceMatcher
+
 from app.database.session import get_session
 from app.database.repositories.snapshot_repo import SnapshotRepository
 from app.database.repositories.page_repo import PageRepository
@@ -8,35 +11,24 @@ from app.database.repositories.data_source_repo import DataSourceRepository
 from app.scrapers.page_scraper import scrape_page
 from app.services.process_diff import process_and_store_diff
 
-import hashlib
-from difflib import SequenceMatcher
-
 
 def compute_hash(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
 def quick_similarity(old: str, new: str, threshold: float = 0.90):
-    """
-    Fast similarity check on sample only.
-    Avoid full-text O(n²) comparison.
-    """
     sample_size = 8000
     old_sample = old[:sample_size]
     new_sample = new[:sample_size]
-
     ratio = SequenceMatcher(None, old_sample, new_sample).ratio()
     return ratio >= threshold
 
 
 def is_change_significant(old: str, new: str, min_length_diff: int = 10):
-    """
-    Ignore very small length differences.
-    """
     return abs(len(new) - len(old)) > min_length_diff
 
 
-def save_snapshot(data_source_id: int):
+async def save_snapshot(data_source_id: int):
     db = get_session()
     try:
         data_source = DataSourceRepository.get_by_id(db, data_source_id)
@@ -44,7 +36,6 @@ def save_snapshot(data_source_id: int):
             raise ValueError("Invalid data_source_id")
 
         url = data_source.url
-
         project = data_source.project
         org = project.organization
 
@@ -60,7 +51,8 @@ def save_snapshot(data_source_id: int):
             url=url,
         )
 
-        scraped = scrape_page(
+        # ✅ await the async scrape
+        scraped = await scrape_page(
             url,
             respect_robots=(
                 data_source.respect_robots
@@ -78,16 +70,6 @@ def save_snapshot(data_source_id: int):
             print("Exact hash match — no change")
             return {"status": "unchanged"}
 
-        # if last:
-
-        #     if not is_change_significant(last.content, content):
-        #         print(" Micro length change ignored")
-        #         return {"status": "ignored_micro_change"}
-
-        #     if quick_similarity(last.content, content):
-        #         print("High similarity — ignored")
-        #         return {"status": "ignored_small_change"}
-
         new_snapshot = SnapshotRepository.create(
             db=db,
             page=page,
@@ -104,9 +86,9 @@ def save_snapshot(data_source_id: int):
                     old_snapshot=last,
                     new_snapshot=new_snapshot,
                 )
-                print(" Diff pipeline result:", diff_result)
+                print("Diff pipeline result:", diff_result)
             except Exception as e:
-                print("⚠️ Diff/AI failed but snapshot stored:", e)
+                print("Diff/AI failed but snapshot stored:", e)
 
         return {"status": "snapshot_saved"}
 
@@ -114,17 +96,5 @@ def save_snapshot(data_source_id: int):
         db.close()
 
 
-def process_snapshot(data_source_id: int):
-    return save_snapshot(data_source_id)
-
-
-if __name__ == "__main__":
-    import sys
-
-    if len(sys.argv) < 2:
-        print("Usage: python -m app.services.process_snapshot <data_source_id>")
-        sys.exit(1)
-
-    data_source_id = int(sys.argv[1])
-    result = save_snapshot(data_source_id=data_source_id)
-    print(result)
+async def process_snapshot(data_source_id: int):
+    return await save_snapshot(data_source_id)
