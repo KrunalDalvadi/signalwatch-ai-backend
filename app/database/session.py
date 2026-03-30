@@ -24,6 +24,10 @@ load_dotenv()
 
 
 def get_database_url() -> str:
+    url = os.getenv("DATABASE_URL")
+    if url:
+        return url
+
     user = os.getenv("POSTGRES_USER", "postgres")
     password = os.getenv("POSTGRES_PASSWORD", "")
     host = os.getenv("POSTGRES_HOST", "localhost")
