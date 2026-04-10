@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 import jwt
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from collections import defaultdict
@@ -26,6 +27,12 @@ from app.services.email_service import send_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 reset_attempts = defaultdict(list)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+    remember_me: bool = False
 
 
 @router.post("/signup")
@@ -80,12 +87,12 @@ def user_signup(email: str, password: str, org: str, first_name: str, last_name:
 
 
 @router.post("/login")
-def user_login(email: str, password: str, remember_me: bool = False):
+def user_login(data: LoginRequest):
     db: Session = get_session()
     try:
-        user = db.query(User).filter(User.email == email).first()
+        user = db.query(User).filter(User.email == data.email).first()
 
-        if not user or not verify_password(password, user.password_hash):
+        if not user or not verify_password(data.password, user.password_hash):
             raise HTTPException(status_code=401, detail="Invalid credentials")
 
         membership = db.query(Membership).filter(Membership.user_id == user.id).first()
@@ -95,7 +102,7 @@ def user_login(email: str, password: str, remember_me: bool = False):
                 status_code=400, detail="User not linked to organization"
             )
 
-        if remember_me:
+        if data.remember_me:
             expires = timedelta(days=30)
         else:
             expires = timedelta(hours=1)
