@@ -61,7 +61,6 @@ def validate_ai_output(data: dict) -> dict:
     data["urgency_score"] = max(1, min(5, data["urgency_score"]))
     data["confidence"] = max(0.0, min(1.0, data["confidence"]))
 
-    # Fix contradictions between impact_level and urgency_score
     if data["impact_level"] == "high" and data["urgency_score"] < 3:
         data["urgency_score"] = 4
     if data["impact_level"] == "medium" and data["urgency_score"] < 2:
@@ -122,7 +121,6 @@ def build_ai_context(diff_data: dict) -> str:
 
 def call_ai(messages, api_key, retries=3):
     if api_key.startswith("gsk_"):
-        # Groq path - reliable, free, fast, small model to save tokens
         from openai import OpenAI as GroqClient
 
         client = GroqClient(api_key=api_key, base_url="https://api.groq.com/openai/v1")
@@ -141,14 +139,13 @@ def call_ai(messages, api_key, retries=3):
                     print(f"Groq attempt {attempt + 1}: empty response")
                     continue
                 parsed = json.loads(raw)
-                print("✅ AI success with Groq")
+                print(" AI success with Groq")
                 return parsed, raw
             except Exception as e:
                 print(f"Groq attempt {attempt + 1} failed: {e}")
                 time_module.sleep(2)
 
     elif api_key.startswith("AIza"):
-        # Gemini path
         import google.genai as genai
 
         client = genai.Client(api_key=api_key)
@@ -173,14 +170,13 @@ def call_ai(messages, api_key, retries=3):
                 if not raw or not raw.strip():
                     continue
                 parsed = json.loads(raw)
-                print("✅ AI success with Gemini")
+                print(" AI success with Gemini")
                 return parsed, raw
             except Exception as e:
                 print(f"Gemini attempt {attempt + 1} failed: {e}")
                 time_module.sleep(2)
 
     else:
-        # OpenRouter path
         from openai import OpenAI
 
         client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
@@ -202,7 +198,7 @@ def call_ai(messages, api_key, retries=3):
                 if not raw or not raw.strip():
                     continue
                 parsed = json.loads(raw)
-                print("✅ AI success with OpenRouter")
+                print(" AI success with OpenRouter")
                 return parsed, raw
             except Exception as e:
                 print(f"OpenRouter attempt {attempt + 1} failed: {e}")
@@ -220,10 +216,10 @@ def process_ai_insight(diff_id: int, diff_data: dict):
         print("[AI SKIPPED] Nothing meaningful to analyze in diff")
         return {"status": "empty_diff"}
 
-    # Skip trivial changes — significance must be at least 2 to save API credits
+
     significance = diff_data.get("significance_score", 0)
     if significance < 2:
-        print(f"ℹ️ Significance score too low ({significance}) — skipping AI")
+        print(f"Significance score too low ({significance}) — skipping AI")
         return {"status": "low_significance"}
 
     db = SessionLocal()
@@ -233,7 +229,6 @@ def process_ai_insight(diff_id: int, diff_data: dict):
         if not diff:
             return {"status": "diff_not_found"}
 
-        # Dedup — skip if insight already exists for this diff (prevents duplicate calls)
         existing = db.query(AIInsight).filter(AIInsight.diff_id == diff_id).first()
         if existing:
             print(f"[AI SKIPPED] Insight already exists for diff {diff_id}")
@@ -256,7 +251,6 @@ def process_ai_insight(diff_id: int, diff_data: dict):
         decrypted_key = decrypt_value(org.encrypted_api_key)
         print("Decrypted key prefix:", decrypted_key[:10])
 
-        # Only fetch memory context for highly significant changes to save tokens
         if significance >= 4:
             recent_insights = (
                 db.query(AIInsight)
@@ -324,7 +318,7 @@ Analyze and return JSON only.""",
         validated = validate_ai_output(parsed)
 
         print(
-            f"📊 Insight: [{validated['impact_level'].upper()}] {validated['summary']}"
+            f" Insight: [{validated['impact_level'].upper()}] {validated['summary']}"
         )
 
         insight = AIInsightRepository.create(
@@ -348,7 +342,7 @@ Analyze and return JSON only.""",
             org_id=org.id,
             competitor_id=data_source.project_id,
         )
-        print(f"🚨 Signal generated: {signal}")
+        print(f" Signal generated: {signal}")
 
         return {"status": "ai_insight_created"}
 
