@@ -1,10 +1,9 @@
-# notification_service.py
+
 from sqlalchemy.orm import Session
 from datetime import datetime
 from app.database.models.notification import Notification
 from app.services.email_service import send_email
 
-# ALLOWED_SEVERITIES = {"high", "critical"}
 ALLOWED_SEVERITIES = {"low", "medium", "high", "critical"}
 
 
