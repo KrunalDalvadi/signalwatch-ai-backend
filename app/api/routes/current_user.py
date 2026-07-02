@@ -25,7 +25,7 @@ AVATAR_DIR = "static/avatars"
 os.makedirs(AVATAR_DIR, exist_ok=True)
 
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
-MAX_SIZE_BYTES = 5 * 1024 * 1024  # 5MB
+MAX_SIZE_BYTES = 5 * 1024 * 1024  
 OUTPUT_SIZE = (256, 256)
 
 
@@ -71,7 +71,7 @@ async def upload_avatar(
     db: Session = Depends(get_session),
     context: CurrentContext = Depends(get_current_context),
 ):
-    # Validate content type
+   
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(
             status_code=400, detail="Only JPEG, PNG, WebP, or GIF allowed"
@@ -82,10 +82,9 @@ async def upload_avatar(
     if len(contents) > MAX_SIZE_BYTES:
         raise HTTPException(status_code=400, detail="File too large (max 5MB)")
 
-    # Resize & crop to square using Pillow
+   
     try:
         img = Image.open(io.BytesIO(contents)).convert("RGB")
-        # Center-crop to square
         w, h = img.size
         side = min(w, h)
         left = (w - side) // 2
@@ -95,19 +94,16 @@ async def upload_avatar(
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid image file")
 
-    # Save file
     filename = f"{uuid.uuid4().hex}.jpg"
     filepath = os.path.join(AVATAR_DIR, filename)
     img.save(filepath, "JPEG", quality=85)
 
-    # Delete old avatar if exists
     user = db.query(User).filter(User.id == context.user_id).first()
     if user.avatar_url:
         old_path = user.avatar_url.lstrip("/")
         if os.path.exists(old_path):
             os.remove(old_path)
 
-    # Update user record
     avatar_url = f"/static/avatars/{filename}"
     user.avatar_url = avatar_url
     db.commit()
