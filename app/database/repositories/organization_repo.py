@@ -14,7 +14,7 @@ class OrganizationRepository:
             plan_type=plan_type,
         )
         db.add(org)
-        db.flush()  # 👈 generates org.id
+        db.flush() 
         return org
 
     def get_or_create(db, name: str):
