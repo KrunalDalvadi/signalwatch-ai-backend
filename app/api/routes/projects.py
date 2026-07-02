@@ -176,7 +176,7 @@ def project_overview(
         db.query(DataSource).filter(DataSource.project_id == project_id).all()
     )
 
-    # ✅ ADDED: Fetch the mapping between diffs and snapshots
+    
     diff_ids = [i.diff_id for i in insights if i.diff_id]
     diff_mapping = {}
     if diff_ids:
@@ -201,7 +201,7 @@ def project_overview(
                 "created_at": i.created_at,
                 "snapshot_id": diff_mapping.get(
                     i.diff_id
-                ),  # ✅ Pass exact snapshot ID to frontend
+                ),  
             }
             for i in insights
         ],
@@ -264,14 +264,13 @@ def delete_project(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    # Cascade-delete related data sources (and their snapshots/diffs/insights
-    # if you don't have DB-level cascades set up)
+   
     data_sources = (
         db.query(DataSource).filter(DataSource.project_id == project_id).all()
     )
 
     for ds in data_sources:
-        # Delete insights → diffs → snapshots for this source
+        
         diffs = db.query(Diff).filter(Diff.data_source_id == ds.id).all()
         for diff in diffs:
             db.query(AIInsight).filter(AIInsight.diff_id == diff.id).delete()
@@ -287,4 +286,4 @@ def delete_project(
     db.delete(project)
     db.commit()
 
-    return  # 204 No Content
+    return  
