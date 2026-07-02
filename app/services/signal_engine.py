@@ -85,11 +85,11 @@ def generate_signal(
     db.refresh(signal)
 
     print(
-        f"🚨 Signal created: {title} | severity={severity} | urgency={insight.urgency_score}"
+        f"Signal created: {title} | severity={severity} | urgency={insight.urgency_score}"
     )
 
     alerts = AlertRepository.get_active_by_org(db, org_id)
-    print(f"📣 Active alerts for org {org_id}: {len(alerts)}")
+    print(f"Active alerts for org {org_id}: {len(alerts)}")
 
     for alert in alerts:
         print(
@@ -98,41 +98,41 @@ def generate_signal(
         )
 
         if alert.alert_type == "pricing" and insight.category != "pricing":
-            print("↪ skipped: category mismatch pricing")
+            print("skipped: category mismatch pricing")
             continue
 
         if alert.alert_type == "feature" and insight.category != "features":
-            print("↪ skipped: category mismatch feature/features")
+            print("skipped: category mismatch feature/features")
             continue
 
         if alert.alert_type == "messaging" and insight.category != "messaging":
-            print(f"↪ skipped: category mismatch (alert={alert.id})")
+            print(f"skipped: category mismatch (alert={alert.id})")
             continue
-        # competitor-level filtering
+      
         if alert.competitor_id:
             if competitor_id != alert.competitor_id:
-                print(f"↪ skipped: competitor mismatch (alert={alert.id})")
+                print(f"skipped: competitor mismatch (alert={alert.id})")
                 continue
 
         if alert.alert_type == "page":
-            # If user specified page_url → strict match
+          
             if alert.page_url:
                 if not page_url or alert.page_url not in page_url:
-                    print("↪ skipped: page URL mismatch")
+                    print("skipped: page URL mismatch")
                     continue
-        # If no page_url → treat as ANY page (important SaaS behavior)
+ 
 
         alert_min = SEVERITY_ORDER.get(alert.min_severity, 1)
         signal_level = SEVERITY_ORDER.get(severity, 1)
 
         if signal_level < alert_min:
-            print(f"↪ skipped: severity too low (alert={alert.id})")
+            print(f"skipped: severity too low (alert={alert.id})")
             continue
 
         if alert.recipient_email:
-            print(f"📧 Sending notification to {alert.recipient_email}")
+            print(f"Sending notification to {alert.recipient_email}")
             notify_on_signal(db, signal, alert.recipient_email)
         else:
-            print("↪ skipped: no recipient_email")
+            print("skipped: no recipient_email")
 
     return signal
