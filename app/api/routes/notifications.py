@@ -8,9 +8,6 @@ from app.auth.context import CurrentContext
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
-
-# FIX: now requires auth and filters by org via signal join
-# previously returned ALL notifications for ALL orgs — complete data leak
 @router.get("")
 def list_notifications(
     db: Session = Depends(get_session),
