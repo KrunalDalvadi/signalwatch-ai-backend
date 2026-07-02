@@ -1,26 +1,26 @@
-# app/services/plan_service.py
+
 
 PLAN_LIMITS = {
     "free": {
-        "competitors": 2,  # spec: free = 2 competitors
-        "reports": 4,  # weekly only (~4/month)
+        "competitors": 2,  
+        "reports": 4,  
         "team_members": 1,
-        "daily_tracking": False,  # spec: free = weekly reports only
-        "alerts": False,  # spec: free = no alerts
-        "exports": False,  # spec: free = no exports
+        "daily_tracking": False, 
+        "alerts": False,  
+        "exports": False,  
     },
     "pro": {
         "competitors": 20,
         "reports": 500,
         "team_members": 5,
-        "daily_tracking": True,  # spec: pro = daily tracking
-        "alerts": True,  # spec: pro = alerts
-        "exports": True,  # spec: pro = exports
+        "daily_tracking": True,  
+        "alerts": True,  
+        "exports": True,  
     },
     "agency": {
-        "competitors": 50,  # spec: agency = 50+ domains
+        "competitors": 50,  
         "reports": 9999,
-        "team_members": 999,  # spec: agency = team access
+        "team_members": 999,  
         "daily_tracking": True,
         "alerts": True,
         "exports": True,
