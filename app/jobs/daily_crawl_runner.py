@@ -1,5 +1,3 @@
-# app/jobs/daily_crawl_runner.py
-
 import asyncio
 from sqlalchemy.orm import Session
 from app.database.session import SessionLocal
@@ -34,4 +32,4 @@ async def run_daily_crawl():
 
     finally:
         db.close()
-        # ✅ Don't call close_browser() here — browser is shared and reused across requests
+       
