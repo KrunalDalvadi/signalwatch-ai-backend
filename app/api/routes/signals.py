@@ -1,4 +1,3 @@
-# routes/signals.py
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.auth.context import CurrentContext
