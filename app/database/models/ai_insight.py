@@ -21,8 +21,8 @@ class AIInsight(Base):
     category = Column(String, nullable=False)
     change_type = Column(String, nullable=False)
 
-    impact_level = Column(String, nullable=False)  # low / medium / high
-    urgency_score = Column(Integer, nullable=False)  # 1–5
+    impact_level = Column(String, nullable=False) 
+    urgency_score = Column(Integer, nullable=False)  
 
     strategic_implication = Column(Text, nullable=False)
 
