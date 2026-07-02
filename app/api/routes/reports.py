@@ -59,7 +59,7 @@ def queue_report(
             json.dumps({"report_id": report.id, "org_id": current_user.org_id}),
         )
     except Exception as e:
-        print(f"❌ Redis push failed: {e}")
+        print(f" Redis push failed: {e}")
         report.status = "failed"
         db.commit()
         return {"error": "Report queue unavailable", "report_id": report.id}
