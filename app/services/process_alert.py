@@ -1,4 +1,3 @@
-# process_alert.py
 import os
 import smtplib
 from email.message import EmailMessage
