@@ -30,7 +30,6 @@ def create_data_source(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    # ✅ NEW: Validate URL reachability (SPEC REQUIREMENT)
     try:
         validate_reachable(url)
     except Exception as e:
@@ -65,7 +64,6 @@ def list_data_sources(
         )
         .all()
     )
-
 
 @router.patch("/{id}")
 def update_data_source(
@@ -133,7 +131,7 @@ async def scan_data_source(
 
         print(f"Manual scan triggered for {ds.url}")
 
-        await process_snapshot(data_source_id=ds.id)  # ← await added
+        await process_snapshot(data_source_id=ds.id) 
 
         ds.last_status = "success"
         ds.last_crawled_at = datetime.utcnow()
