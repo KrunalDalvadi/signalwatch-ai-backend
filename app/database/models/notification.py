@@ -9,10 +9,10 @@ class Notification(Base):
     id = Column(Integer, primary_key=True, index=True)
 
     signal_id = Column(Integer, ForeignKey("signals.id"), nullable=False)
-    channel = Column(String, nullable=False)  # email
+    channel = Column(String, nullable=False) 
     recipient = Column(String, nullable=False)
 
-    status = Column(String, default="pending")  # pending / sent / failed
+    status = Column(String, default="pending")  
     error_message = Column(String, nullable=True)
 
     sent_at = Column(DateTime(timezone=True), nullable=True)
