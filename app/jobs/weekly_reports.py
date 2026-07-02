@@ -1,4 +1,3 @@
-# app/jobs/weekly_reports.py
 from app.database.session import SessionLocal
 from app.database.models.organization import Organization
 from app.services.report_engine import generate_weekly_report
