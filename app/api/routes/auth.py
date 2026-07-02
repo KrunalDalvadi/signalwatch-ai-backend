@@ -6,7 +6,7 @@ import jwt
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-# IMPORT Depends HERE
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
 
 from app.database.models.used_reset_token import UsedResetToken
@@ -21,7 +21,7 @@ from app.auth.security import (
     hash_password,
     verify_password,
     decode_access_token,
-    create_access_token,  # Moved this up to group imports
+    create_access_token, 
 )
 from app.services.email_service import send_email
 
@@ -36,7 +36,6 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/signup")
-# ADD db: Session = Depends(get_session) TO PARAMETERS
 def user_signup(
     email: str,
     password: str,
@@ -90,7 +89,7 @@ def user_signup(
 
 
 @router.post("/login")
-# ADD db: Session = Depends(get_session) TO PARAMETERS
+
 def user_login(data: LoginRequest, db: Session = Depends(get_session)):
     user = db.query(User).filter(User.email == data.email).first()
 
@@ -121,11 +120,10 @@ def user_login(data: LoginRequest, db: Session = Depends(get_session)):
 
 
 @router.post("/forgot-password")
-# ADD db: Session = Depends(get_session) TO PARAMETERS
+
 def forgot_password(
     email: str, background_tasks: BackgroundTasks, db: Session = Depends(get_session)
 ):
-    # -------- RATE LIMITING --------
     now = time.time()
     attempts = reset_attempts[email]
     reset_attempts[email] = [t for t in attempts if now - t < 300]
@@ -134,7 +132,6 @@ def forgot_password(
         raise HTTPException(status_code=429, detail="Too many reset attempts")
 
     reset_attempts[email].append(now)
-    # --------------------------------
 
     user = db.query(User).filter(User.email == email).first()
 
@@ -169,7 +166,7 @@ Reset Password
 
 
 @router.post("/reset-password")
-# ADD db: Session = Depends(get_session) TO PARAMETERS
+
 def reset_password(token: str, new_password: str, db: Session = Depends(get_session)):
     try:
         if db.query(UsedResetToken).filter_by(token=token).first():
