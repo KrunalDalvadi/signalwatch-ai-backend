@@ -31,7 +31,7 @@ def send_email(
     msg.attach(MIMEText(body, content_type))
 
     if attachment_path and os.path.exists(attachment_path):
-        print(f"📎 Attaching file {attachment_path}")
+        print(f"Attaching file {attachment_path}")
         with open(attachment_path, "rb") as attachment:
             part = MIMEBase("application", "octet-stream")
             part.set_payload(attachment.read())
@@ -54,10 +54,10 @@ def send_email(
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.send_message(msg)
 
-        print("✅ Email successfully sent")
+        print("Email successfully sent")
 
     except Exception as e:
-        print("❌ SMTP ERROR:", str(e))
+        print("SMTP ERROR:", str(e))
         raise
 
 
