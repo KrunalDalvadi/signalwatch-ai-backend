@@ -47,7 +47,7 @@ def create_alert(
                 detail="Invalid competitor selected",
             )
 
-    # Create alert safely
+    
     alert = Alert(
         org_id=current_user.org_id,
         competitor_id=payload.competitor_id,
@@ -126,8 +126,8 @@ def test_alert(
         id = 9999
         severity = "medium"
         summary = "Test alert: competitor made a feature update"
-        title = "🧪 Test Signal"
-        competitor_id = None  # treat as global
+        title = " Test Signal"
+        competitor_id = None 
 
     alerts = (
         db.query(Alert)
@@ -140,12 +140,12 @@ def test_alert(
     for alert in alerts:
         reason = None
 
-        # Severity check
+        
         SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
         if SEVERITY_ORDER["medium"] < SEVERITY_ORDER.get(alert.min_severity, 1):
             reason = "severity too low"
 
-        # Competitor check
+        
         if alert.competitor_id:
             reason = "competitor mismatch"
 
