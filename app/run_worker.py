@@ -1,4 +1,3 @@
-# run_worker.py  (project root)
 """
 Start this as a separate process alongside uvicorn:
     python run_worker.py
