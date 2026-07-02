@@ -21,7 +21,7 @@ class CompetitorRepository:
             domain=domain,
         )
         db.add(competitor)
-        db.flush()  # safe now
+        db.flush() 
         return competitor
 
     @staticmethod
