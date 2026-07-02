@@ -1,5 +1,3 @@
-# app/services/process_diff.py
-
 import json
 import re
 import hashlib
@@ -232,7 +230,7 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
         new_snapshot.content,
     )
     print(
-        "🔍 Diff summary:",
+        " Diff summary:",
         {
             "added": len(diff.get("added", [])),
             "removed": len(diff.get("removed", [])),
@@ -241,10 +239,10 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
         },
     )
 
-    print("⏱ Diff computation time:", time.time() - start)
+    print(" Diff computation time:", time.time() - start)
 
     if not diff["added"] and not diff["removed"] and not diff["modified"]:
-        print("ℹ️ No meaningful diff detected")
+        print(" No meaningful diff detected")
         return {"status": "no_diff"}
 
     db = SessionLocal()
@@ -259,23 +257,21 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
             diff_data=diff,
         )
 
-        print("⏱ DB store time:", time.time() - db_start)
+        print(" DB store time:", time.time() - db_start)
 
     finally:
         db.close()
 
     try:
-        # This function already handles saving the insight and generating the signal!
+       
         ai_result = process_ai_insight(
             diff_id=diff_record.id,
             diff_data=diff_record.diff_data,
         )
 
-        print("🤖 AI Insight result:", ai_result)
-
-        # ❌ REMOVED THE DUPLICATE DB2 SAVING LOGIC HERE ❌
+        print("AI Insight result:", ai_result)
 
     except Exception as e:
-        print("⚠️ AI failed but system continues:", str(e))
+        print("AI failed but system continues:", str(e))
 
     return {"status": "diff_created"}
