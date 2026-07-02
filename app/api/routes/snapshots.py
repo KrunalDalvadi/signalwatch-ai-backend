@@ -1,5 +1,3 @@
-# app/api/routes/snapshots.py
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -12,15 +10,13 @@ from app.auth.context import CurrentContext
 
 router = APIRouter(prefix="/api/snapshots", tags=["snapshots"])
 
-
-# ✅ FIX 1: Changed from "/snapshots" to "" to avoid /api/snapshots/snapshots
 @router.get("")
 def list_snapshots(
     url: str | None = None,
-    data_source_id: int | None = None,  # ✅ FIX 2: Added data_source_id parameter
+    data_source_id: int | None = None, 
     limit: int = Query(20, le=100),
     db: Session = Depends(get_session),
-    context: CurrentContext = Depends(get_current_context),  # ✅ auth required
+    context: CurrentContext = Depends(get_current_context),  
 ):
     """
     List snapshots for the authenticated org only.
@@ -30,14 +26,12 @@ def list_snapshots(
         db.query(Snapshot)
         .join(DataSource, DataSource.id == Snapshot.data_source_id)
         .join(Project, Project.id == DataSource.project_id)
-        .filter(Project.org_id == context.org_id)  # ✅ multi-tenant isolation
+        .filter(Project.org_id == context.org_id) 
     )
 
     if url:
-        # Note: If 'url' is not a column on Snapshot, use DataSource.url
         query = query.filter(Snapshot.url == url)
 
-    # ✅ FIX 3: Actually filter by the data_source_id when the frontend provides it
     if data_source_id:
         query = query.filter(Snapshot.data_source_id == data_source_id)
 
@@ -48,7 +42,7 @@ def list_snapshots(
             "id": s.id,
             "url": getattr(
                 s, "url", ""
-            ),  # Safely fallback if url isn't on Snapshot directly
+            ),  
             "content_hash": s.content_hash,
             "created_at": s.created_at,
         }
