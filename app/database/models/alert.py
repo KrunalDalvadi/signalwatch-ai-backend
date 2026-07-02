@@ -14,7 +14,6 @@ class Alert(Base):
 
     alert_type = Column(String, nullable=False)
 
-    # ✅ NEW FIELD (REQUIRED)
     min_severity = Column(String, default="medium")
     recipient_email = Column(String, nullable=True)
 
