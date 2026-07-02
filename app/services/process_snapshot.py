@@ -1,4 +1,3 @@
-# app/services/process_snapshot.py
 import asyncio
 import hashlib
 from difflib import SequenceMatcher
@@ -43,7 +42,6 @@ async def save_snapshot(data_source_id: int):
         project = data_source.project
         org = project.organization
 
-        # ✅ FIX: derive domain from the actual URL, not hardcoded
         domain = extract_domain(url)
 
         competitor = CompetitorRepository.get_or_create(
@@ -58,7 +56,6 @@ async def save_snapshot(data_source_id: int):
             url=url,
         )
 
-        # ✅ Spec: robots.txt respect toggle + crawl delay control per data source
         respect_robots = getattr(data_source, "respect_robots", True)
         crawl_delay = getattr(data_source, "crawl_delay", 2.0)
 
