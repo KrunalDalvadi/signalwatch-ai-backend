@@ -1,4 +1,3 @@
-# app/api/routes/public_api.py
 """
 Public REST API — authenticated via X-Api-Key header.
 Spec: Agency plan — external integrations can pull insights, signals, reports.
