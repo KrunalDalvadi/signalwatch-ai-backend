@@ -1,4 +1,3 @@
-# app/api/routes/legal.py
 """
 Spec §10 Legal/Compliance:
 Must include user responsibility clause — accessible to frontend
