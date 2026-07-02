@@ -6,6 +6,7 @@ from app.database.session import get_session
 from app.database.models.data_source import DataSource
 from app.database.models.project import Project
 from app.auth.dependencies import get_current_context
+from app.services.process_reachability import validate_reachable
 from app.services.process_snapshot import process_snapshot
 
 router = APIRouter(prefix="/data-sources", tags=["data-sources"])
@@ -25,8 +26,15 @@ def create_data_source(
         .filter(Project.id == project_id, Project.org_id == current_user.org_id)
         .first()
     )
+
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+
+    # ✅ NEW: Validate URL reachability (SPEC REQUIREMENT)
+    try:
+        validate_reachable(url)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"URL not reachable: {str(e)}")
 
     ds = DataSource(
         project_id=project_id,
@@ -39,6 +47,7 @@ def create_data_source(
     db.add(ds)
     db.commit()
     db.refresh(ds)
+
     return ds
 
 

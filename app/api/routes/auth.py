@@ -1,13 +1,13 @@
 from datetime import datetime, timedelta
+import time
+from collections import defaultdict
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
 import jwt
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from collections import defaultdict
-import time
-
+# IMPORT Depends HERE
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
 
 from app.database.models.used_reset_token import UsedResetToken
 from app.database.session import get_session
@@ -21,8 +21,8 @@ from app.auth.security import (
     hash_password,
     verify_password,
     decode_access_token,
+    create_access_token,  # Moved this up to group imports
 )
-from app.auth.security import create_access_token
 from app.services.email_service import send_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -36,120 +36,118 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/signup")
-def user_signup(email: str, password: str, org: str, first_name: str, last_name: str):
-    db: Session = get_session()
-    try:
-        if db.query(User).filter(User.email == email).first():
-            raise HTTPException(status_code=400, detail="Email already registered")
+# ADD db: Session = Depends(get_session) TO PARAMETERS
+def user_signup(
+    email: str,
+    password: str,
+    org: str,
+    first_name: str,
+    last_name: str,
+    db: Session = Depends(get_session),
+):
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="Email already registered")
 
-        organization = db.query(Organization).filter(Organization.name == org).first()
+    organization = db.query(Organization).filter(Organization.name == org).first()
 
-        if not organization:
-            organization = Organization(
-                name=org,
-                plan_type="free",
-            )
-            db.add(organization)
-            db.flush()
-
-        user = User(
-            email=email,
-            first_name=first_name,
-            last_name=last_name,
-            password_hash=hash_password(password),
-            org_id=organization.id,
+    if not organization:
+        organization = Organization(
+            name=org,
+            plan_type="free",
         )
-
-        db.add(user)
+        db.add(organization)
         db.flush()
 
-        membership = Membership(
-            user_id=user.id,
-            organization_id=organization.id,
-            role="owner",
-        )
-        db.add(membership)
+    user = User(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        password_hash=hash_password(password),
+        org_id=organization.id,
+    )
 
-        db.commit()
+    db.add(user)
+    db.flush()
 
-        token = create_access_token(
-            {
-                "sub": str(user.id),
-                "org_id": str(organization.id),
-                "email": user.email,
-            }
-        )
+    membership = Membership(
+        user_id=user.id,
+        organization_id=organization.id,
+        role="owner",
+    )
+    db.add(membership)
 
-        return {"access_token": token}
+    db.commit()
 
-    finally:
-        db.close()
+    token = create_access_token(
+        {
+            "sub": str(user.id),
+            "org_id": str(organization.id),
+            "email": user.email,
+        }
+    )
+
+    return {"access_token": token}
 
 
 @router.post("/login")
-def user_login(data: LoginRequest):
-    db: Session = get_session()
-    try:
-        user = db.query(User).filter(User.email == data.email).first()
+# ADD db: Session = Depends(get_session) TO PARAMETERS
+def user_login(data: LoginRequest, db: Session = Depends(get_session)):
+    user = db.query(User).filter(User.email == data.email).first()
 
-        if not user or not verify_password(data.password, user.password_hash):
-            raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
 
-        membership = db.query(Membership).filter(Membership.user_id == user.id).first()
+    membership = db.query(Membership).filter(Membership.user_id == user.id).first()
 
-        if not membership:
-            raise HTTPException(
-                status_code=400, detail="User not linked to organization"
-            )
+    if not membership:
+        raise HTTPException(status_code=400, detail="User not linked to organization")
 
-        if data.remember_me:
-            expires = timedelta(days=30)
-        else:
-            expires = timedelta(hours=1)
+    if data.remember_me:
+        expires = timedelta(days=30)
+    else:
+        expires = timedelta(hours=1)
 
-        token = create_access_token(
-            {
-                "sub": str(user.id),
-                "org_id": membership.organization_id,
-                "token_version": user.token_version,
-                "email": user.email,
-            },
-            expires_delta=expires,
-        )
+    token = create_access_token(
+        {
+            "sub": str(user.id),
+            "org_id": membership.organization_id,
+            "token_version": user.token_version,
+            "email": user.email,
+        },
+        expires_delta=expires,
+    )
 
-        return {"access_token": token}
-
-    finally:
-        db.close()
+    return {"access_token": token}
 
 
 @router.post("/forgot-password")
-def forgot_password(email: str, background_tasks: BackgroundTasks):
-    db: Session = get_session()
-    try:
-        # -------- RATE LIMITING --------
-        now = time.time()
-        attempts = reset_attempts[email]
-        reset_attempts[email] = [t for t in attempts if now - t < 300]
+# ADD db: Session = Depends(get_session) TO PARAMETERS
+def forgot_password(
+    email: str, background_tasks: BackgroundTasks, db: Session = Depends(get_session)
+):
+    # -------- RATE LIMITING --------
+    now = time.time()
+    attempts = reset_attempts[email]
+    reset_attempts[email] = [t for t in attempts if now - t < 300]
 
-        if len(reset_attempts[email]) >= 3:
-            raise HTTPException(status_code=429, detail="Too many reset attempts")
+    if len(reset_attempts[email]) >= 3:
+        raise HTTPException(status_code=429, detail="Too many reset attempts")
 
-        reset_attempts[email].append(now)
-        # --------------------------------
+    reset_attempts[email].append(now)
+    # --------------------------------
 
-        user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(User.email == email).first()
 
-        if not user:
-            raise HTTPException(status_code=404, detail="Email not registered")
+    if not user:
+        raise HTTPException(status_code=404, detail="Email not registered")
 
-        reset_token = create_reset_token(user.id)
+    reset_token = create_reset_token(user.id)
 
-        reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
+    reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
 
-        subject = "Reset Your SignalWatch Password"
+    subject = "Reset Your SignalWatch Password"
 
-        body = f"""
+    body = f"""
 <html>
 <body>
 <h2>Password Reset Request</h2>
@@ -165,17 +163,14 @@ Reset Password
 </html>
 """
 
-        background_tasks.add_task(send_email, email, subject, body, None)
+    background_tasks.add_task(send_email, email, subject, body, None)
 
-        return {"message": "Reset link sent to your email"}
-
-    finally:
-        db.close()
+    return {"message": "Reset link sent to your email"}
 
 
 @router.post("/reset-password")
-def reset_password(token: str, new_password: str):
-    db: Session = get_session()
+# ADD db: Session = Depends(get_session) TO PARAMETERS
+def reset_password(token: str, new_password: str, db: Session = Depends(get_session)):
     try:
         if db.query(UsedResetToken).filter_by(token=token).first():
             raise HTTPException(status_code=400, detail="Token already used")
@@ -201,9 +196,6 @@ def reset_password(token: str, new_password: str):
 
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or expired token")
-
-    finally:
-        db.close()
 
 
 def create_reset_token(user_id: int):

@@ -8,14 +8,10 @@ from app.auth.dependencies import get_current_context
 from app.auth.context import CurrentContext
 from app.schemas.alert import AlertCreate
 from app.services.notification_service import notify_on_signal
+from app.database.models.organization import Organization
+from app.services.plan_service import can_use_alerts
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
-
-
-# FIX: all routes now require authentication and use current_user.org_id
-# previously org_id was a plain query param — any user could access any org's alerts
-
-# routes/alerts.py
 
 
 @router.post("")
@@ -24,12 +20,17 @@ def create_alert(
     db: Session = Depends(get_session),
     current_user: CurrentContext = Depends(get_current_context),
 ):
-    # ✅ Validate user
+    org = db.query(Organization).filter(Organization.id == current_user.org_id).first()
+    if not org or not can_use_alerts(org.plan_type):
+        raise HTTPException(
+            status_code=403,
+            detail="Alerts are only available on Pro and Agency plans. Please upgrade.",
+        )
+
     user = db.query(User).filter(User.id == current_user.user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # ✅ Validate competitor_id (CRITICAL FIX)
     if payload.competitor_id:
         competitor = (
             db.query(Competitor)
@@ -46,7 +47,7 @@ def create_alert(
                 detail="Invalid competitor selected",
             )
 
-    # ✅ Create alert safely
+    # Create alert safely
     alert = Alert(
         org_id=current_user.org_id,
         competitor_id=payload.competitor_id,

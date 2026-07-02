@@ -31,3 +31,5 @@ Thumbs.db
 
 # Logs
 *.log
+reports/*.pdf source /c/Users/dalva/signalwatch-ai/.venv/Scripts/activate
+reports/*.pdf

@@ -5,7 +5,7 @@ from app.database.session import get_session
 from app.database.models.project import Project
 from app.auth.dependencies import get_current_context
 from app.auth.context import CurrentContext
-from app.services import process_snapshot
+from app.services.process_snapshot import process_snapshot
 from app.services.process_reachability import validate_reachable
 from app.services.process_tags import normalize_tags
 
@@ -176,6 +176,13 @@ def project_overview(
         db.query(DataSource).filter(DataSource.project_id == project_id).all()
     )
 
+    # ✅ ADDED: Fetch the mapping between diffs and snapshots
+    diff_ids = [i.diff_id for i in insights if i.diff_id]
+    diff_mapping = {}
+    if diff_ids:
+        diffs = db.query(Diff).filter(Diff.id.in_(diff_ids)).all()
+        diff_mapping = {d.id: d.new_snapshot_id for d in diffs}
+
     return {
         "header": {
             "name": project.name,
@@ -192,6 +199,9 @@ def project_overview(
                 "impact_level": i.impact_level,
                 "urgency_score": i.urgency_score,
                 "created_at": i.created_at,
+                "snapshot_id": diff_mapping.get(
+                    i.diff_id
+                ),  # ✅ Pass exact snapshot ID to frontend
             }
             for i in insights
         ],
@@ -237,3 +247,44 @@ async def scan_project(
             print(f"Scan failed for {ds.url}: {e}")
 
     return {"message": "Scan completed"}
+
+
+@router.delete("/projects/{project_id}", status_code=204)
+def delete_project(
+    project_id: int,
+    db: Session = Depends(get_session),
+    context: CurrentContext = Depends(get_current_context),
+):
+    project = (
+        db.query(Project)
+        .filter(Project.id == project_id, Project.org_id == context.org_id)
+        .first()
+    )
+
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # Cascade-delete related data sources (and their snapshots/diffs/insights
+    # if you don't have DB-level cascades set up)
+    data_sources = (
+        db.query(DataSource).filter(DataSource.project_id == project_id).all()
+    )
+
+    for ds in data_sources:
+        # Delete insights → diffs → snapshots for this source
+        diffs = db.query(Diff).filter(Diff.data_source_id == ds.id).all()
+        for diff in diffs:
+            db.query(AIInsight).filter(AIInsight.diff_id == diff.id).delete()
+            db.query(Snapshot).filter(Snapshot.id == diff.new_snapshot_id).delete(
+                synchronize_session=False
+            )
+            db.query(Snapshot).filter(Snapshot.id == diff.old_snapshot_id).delete(
+                synchronize_session=False
+            )
+        db.query(Diff).filter(Diff.data_source_id == ds.id).delete()
+        db.delete(ds)
+
+    db.delete(project)
+    db.commit()
+
+    return  # 204 No Content

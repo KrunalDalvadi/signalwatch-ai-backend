@@ -5,7 +5,7 @@ from app.core.encryption import decrypt_value
 from app.database.models.diff import Diff
 from app.database.models.data_source import DataSource
 from app.database.models.ai_insight import AIInsight
-from app.database.session import get_session
+from app.database.session import SessionLocal
 from app.database.repositories.ai_insight_repo import AIInsightRepository
 from app.services.signal_engine import generate_signal
 
@@ -226,7 +226,7 @@ def process_ai_insight(diff_id: int, diff_data: dict):
         print(f"ℹ️ Significance score too low ({significance}) — skipping AI")
         return {"status": "low_significance"}
 
-    db = get_session()
+    db = SessionLocal()
 
     try:
         diff = db.query(Diff).filter(Diff.id == diff_id).first()

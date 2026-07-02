@@ -3,9 +3,19 @@ import time
 from collections import Counter
 from app.core.redis_client import redis_client
 from app.database.session import SessionLocal
-from app.database.models.ai_insight import AIInsight
+
 from app.database.models.report import Report
+from app.database.models.ai_insight import AIInsight
+from app.database.models.organization import Organization
+from app.database.models.data_source import DataSource
+from app.database.models.project import Project
+from app.database.models.snapshot import Snapshot
+from app.database.models.page import Page
 from app.services.pdf_service import generate_weekly_pdf
+
+# ✅ ADDED: We need to import User and send_email
+from app.database.models.user import User
+from app.services.email_service import send_email
 
 
 def start_worker():
@@ -60,11 +70,34 @@ def start_worker():
                 report.status = "ready"
 
                 db.commit()
-
                 print("Report completed:", report_id)
+
+                # ✅ ADDED: Fetch users in this org and send them the PDF email
+                users = db.query(User).filter(User.org_id == org_id).all()
+                if users:
+                    subject = "📊 Your Competitive Intelligence Report"
+                    body = f"""
+SignalWatch AI Report Generated:
+
+Total Changes: {total_changes}
+High Severity: {high_severity_count}
+Pricing Changes: {report.pricing_changes}
+Feature Changes: {report.feature_changes}
+
+Please see attached PDF for the full breakdown.
+"""
+                    for user in users:
+                        try:
+                            send_email(
+                                user.email, subject, body, attachment_path=pdf_path
+                            )
+                            print(f"✅ Email sent to {user.email}")
+                        except Exception as e:
+                            print(f"❌ Email failed for {user.email}: {e}")
 
             except Exception as e:
                 print("Worker Error:", str(e))
+                db.rollback()  # ✅ ADDED: Rollback the failed transaction so the DB doesn't freeze
                 db.query(Report).filter(Report.id == report_id).update(
                     {"status": "failed"}
                 )

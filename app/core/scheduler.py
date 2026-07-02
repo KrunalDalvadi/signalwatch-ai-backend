@@ -13,7 +13,7 @@ def start_scheduler():
     scheduler.add_job(
         run_daily_crawl,
         trigger="interval",
-        minutes=60,
+        days=1,
         max_instances=1,
         coalesce=True,
         misfire_grace_time=300,

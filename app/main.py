@@ -24,6 +24,8 @@ from app.api.routes.billing import router as billing_router
 from app.api.routes.public_api import router as public_api_router
 from app.api.routes.notification_settings import router as notification_settings_router
 from app.api.routes.competitors import router as competitors_router
+from app.api.routes.legal import router as legal_router
+from fastapi.staticfiles import StaticFiles
 
 
 @asynccontextmanager
@@ -60,7 +62,7 @@ app.add_middleware(
 bearer_scheme = HTTPBearer()
 
 app.include_router(insights_router, prefix="/api")
-app.include_router(snapshots_router, prefix="/api")
+app.include_router(snapshots_router)
 app.include_router(auth_router)
 app.include_router(projects_router, prefix="/api")
 app.include_router(data_sources_router, prefix="/api")
@@ -75,6 +77,8 @@ app.include_router(billing_router)
 app.include_router(public_api_router)
 app.include_router(notification_settings_router, prefix="/api")
 app.include_router(competitors_router)
+app.include_router(legal_router, prefix="/api")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/")

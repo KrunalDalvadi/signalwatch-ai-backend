@@ -1,5 +1,5 @@
 # app/database/models/data_source.py
-from sqlalchemy import Column, Integer, String, ForeignKey, Boolean, DateTime
+from sqlalchemy import Column, Float, Integer, String, ForeignKey, Boolean, DateTime
 from sqlalchemy.sql import func
 from app.database.base import Base
 from sqlalchemy.orm import relationship
@@ -29,3 +29,6 @@ class DataSource(Base):
     last_crawled_at = Column(DateTime, nullable=True)
     last_status = Column(String, default="idle")
     error_message = Column(String, nullable=True)
+
+    respect_robots = Column(Boolean, default=True)
+    crawl_delay = Column(Float, default=2.0)

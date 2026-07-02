@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.database.models.organization import Organization
 from app.database.session import get_session
 from app.database.models.report import Report
 from app.auth.dependencies import get_current_context
 from app.database.models.user import User
+from app.services.plan_service import can_export
 from app.services.report_engine import generate_weekly_report
 from fastapi.responses import FileResponse
 import os
@@ -71,6 +73,14 @@ def download_report(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_context),
 ):
+    # ✅ SPEC 11 FIX: Check if the user's plan allows PDF exports
+    org = db.query(Organization).filter(Organization.id == current_user.org_id).first()
+    if not org or not can_export(org.plan_type):
+        raise HTTPException(
+            status_code=403,
+            detail="PDF exports are only available on Pro and Agency plans.",
+        )
+
     report = (
         db.query(Report)
         .filter(Report.id == report_id, Report.org_id == current_user.org_id)
@@ -78,10 +88,10 @@ def download_report(
     )
 
     if not report or not report.pdf_path:
-        return {"message": "Report not found"}
+        raise HTTPException(status_code=404, detail="Report not found")
 
     if not os.path.exists(report.pdf_path):
-        return {"message": "PDF file not found on disk"}
+        raise HTTPException(status_code=404, detail="PDF file not found on disk")
 
     return FileResponse(
         report.pdf_path,

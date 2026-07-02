@@ -7,11 +7,14 @@ import time
 from typing import Dict, List
 from difflib import SequenceMatcher
 
-from app.database.session import get_session
+from app.database.session import SessionLocal
 from app.database.repositories.diff_repo import DiffRepository
+from app.database.models.data_source import DataSource
 from app.services.process_ai_insight import (
     process_ai_insight,
 )
+from app.database.repositories.ai_insight_repo import AIInsightRepository
+from app.services.signal_engine import generate_signal
 
 
 def split_into_sections(text: str) -> List[str]:
@@ -244,7 +247,7 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
         print("ℹ️ No meaningful diff detected")
         return {"status": "no_diff"}
 
-    db = get_session()
+    db = SessionLocal()
     try:
         db_start = time.time()
 
@@ -255,7 +258,6 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
             data_source_id=new_snapshot.data_source_id,
             diff_data=diff,
         )
-        # return {"status": "diff_created", "diff_id": diff_record.id}
 
         print("⏱ DB store time:", time.time() - db_start)
 
@@ -263,56 +265,17 @@ def process_and_store_diff(old_snapshot, new_snapshot) -> dict:
         db.close()
 
     try:
+        # This function already handles saving the insight and generating the signal!
         ai_result = process_ai_insight(
             diff_id=diff_record.id,
             diff_data=diff_record.diff_data,
         )
+
         print("🤖 AI Insight result:", ai_result)
+
+        # ❌ REMOVED THE DUPLICATE DB2 SAVING LOGIC HERE ❌
+
     except Exception as e:
         print("⚠️ AI failed but system continues:", str(e))
-        # print("⚠️ External AI failed. Using local insight generator:", str(e))
-
-        # from app.database.repositories.ai_insight_repo import AIInsightRepository
-        # from app.database.models.data_source import DataSource
-        # from app.services.signal_engine import generate_signal
-
-        # db = get_session()
-
-        # try:
-        #     data_source = (
-        #         db.query(DataSource)
-        #         .filter(DataSource.id == new_snapshot.data_source_id)
-        #         .first()
-        #     )
-
-        #     org = data_source.project.organization
-
-        #     validated = generate_local_ai_like_insight(diff_record.diff_data)
-
-        #     insight = AIInsightRepository.create(
-        #         db=db,
-        #         diff_id=diff_record.id,
-        #         org_id=org.id,
-        #         summary=validated["summary"],
-        #         category=validated["category"],
-        #         change_type=validated["change_type"],
-        #         impact_level=validated["impact_level"],
-        #         urgency_score=int(validated["urgency_score"]),
-        #         strategic_implication=validated["strategic_implication"],
-        #         confidence=float(validated["confidence"]),
-        #         raw_ai_output=json.dumps(validated),
-        #     )
-
-        #     generate_signal(
-        #         db=db,
-        #         insight=insight,
-        #         page_url=data_source.url,
-        #         org_id=org.id,
-        #     )
-
-        #     print("🤖 Local insight stored successfully")
-
-        # finally:
-        #     db.close()
 
     return {"status": "diff_created"}

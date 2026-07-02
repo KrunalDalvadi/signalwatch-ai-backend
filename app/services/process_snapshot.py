@@ -1,9 +1,10 @@
 # app/services/process_snapshot.py
-
+import asyncio
 import hashlib
 from difflib import SequenceMatcher
+from urllib.parse import urlparse
 
-from app.database.session import get_session
+from app.database.session import SessionLocal
 from app.database.repositories.snapshot_repo import SnapshotRepository
 from app.database.repositories.page_repo import PageRepository
 from app.database.repositories.competitor_repo import CompetitorRepository
@@ -16,33 +17,39 @@ def compute_hash(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
-def quick_similarity(old: str, new: str, threshold: float = 0.90):
+def extract_domain(url: str) -> str:
+    """Derive clean domain from URL — never hardcoded."""
+    try:
+        parsed = urlparse(url)
+        return parsed.netloc.replace("www.", "") or url
+    except Exception:
+        return url
+
+
+def quick_similarity(old: str, new: str, threshold: float = 0.90) -> bool:
     sample_size = 8000
-    old_sample = old[:sample_size]
-    new_sample = new[:sample_size]
-    ratio = SequenceMatcher(None, old_sample, new_sample).ratio()
+    ratio = SequenceMatcher(None, old[:sample_size], new[:sample_size]).ratio()
     return ratio >= threshold
 
 
-def is_change_significant(old: str, new: str, min_length_diff: int = 10):
-    return abs(len(new) - len(old)) > min_length_diff
-
-
 async def save_snapshot(data_source_id: int):
-    db = get_session()
+    db = SessionLocal()
     try:
         data_source = DataSourceRepository.get_by_id(db, data_source_id)
         if not data_source:
-            raise ValueError("Invalid data_source_id")
+            raise ValueError(f"Invalid data_source_id: {data_source_id}")
 
         url = data_source.url
         project = data_source.project
         org = project.organization
 
+        # ✅ FIX: derive domain from the actual URL, not hardcoded
+        domain = extract_domain(url)
+
         competitor = CompetitorRepository.get_or_create(
             db=db,
             org_id=org.id,
-            domain="stripe.com",
+            domain=domain,
         )
 
         page = PageRepository.get_or_create(
@@ -51,15 +58,14 @@ async def save_snapshot(data_source_id: int):
             url=url,
         )
 
-        # ✅ await the async scrape
-        scraped = await scrape_page(
-            url,
-            respect_robots=(
-                data_source.respect_robots
-                if hasattr(data_source, "respect_robots")
-                else True
-            ),
-        )
+        # ✅ Spec: robots.txt respect toggle + crawl delay control per data source
+        respect_robots = getattr(data_source, "respect_robots", True)
+        crawl_delay = getattr(data_source, "crawl_delay", 2.0)
+
+        if crawl_delay and crawl_delay > 0:
+            await asyncio.sleep(crawl_delay)
+
+        scraped = await scrape_page(url, respect_robots=respect_robots)
 
         content = scraped["content"]
         content_hash = compute_hash(content)
@@ -67,7 +73,7 @@ async def save_snapshot(data_source_id: int):
         last = SnapshotRepository.get_latest_by_page(db, page.id)
 
         if last and last.content_hash == content_hash:
-            print("Exact hash match — no change")
+            print(f"[{url}] No change — hash match")
             return {"status": "unchanged"}
 
         new_snapshot = SnapshotRepository.create(
@@ -78,7 +84,7 @@ async def save_snapshot(data_source_id: int):
             content_hash=content_hash,
         )
 
-        print(f"Snapshot stored: {new_snapshot.id}")
+        print(f"Snapshot stored: {new_snapshot.id} for {url}")
 
         if last:
             try:
@@ -88,7 +94,7 @@ async def save_snapshot(data_source_id: int):
                 )
                 print("Diff pipeline result:", diff_result)
             except Exception as e:
-                print("Diff/AI failed but snapshot stored:", e)
+                print(f"Diff/AI failed but snapshot stored: {e}")
 
         return {"status": "snapshot_saved"}
 
