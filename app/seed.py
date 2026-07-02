@@ -21,4 +21,4 @@ if not user:
     db.add(user)
     db.commit()
 
-print("✅ Seed data created")
+print("Seed data created")
