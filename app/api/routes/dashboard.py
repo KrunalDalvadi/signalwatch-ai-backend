@@ -23,7 +23,7 @@ def dashboard_overview(
     seven_days_ago = now - timedelta(days=7)
     prev_seven_days = seven_days_ago - timedelta(days=7)
 
-    # Base Join
+   
     base = (
         db.query(AIInsight, Project.name.label("project_name"))
         .join(Diff, AIInsight.diff_id == Diff.id)
@@ -31,10 +31,6 @@ def dashboard_overview(
         .join(Project, DataSource.project_id == Project.id)
         .filter(Project.org_id == ctx.org_id)
     )
-
-    # ======================
-    # FEED
-    # ======================
     feed_rows = (
         base.order_by(
             AIInsight.urgency_score.desc(),
@@ -59,11 +55,6 @@ def dashboard_overview(
                 "competitor": project_name,
             }
         )
-
-    # ======================
-    # METRICS
-    # ======================
-
     total_7 = base.filter(AIInsight.created_at >= seven_days_ago).count()
 
     total_prev_7 = base.filter(
@@ -71,7 +62,7 @@ def dashboard_overview(
         AIInsight.created_at < seven_days_ago,
     ).count()
 
-    # Trend %
+  
     if total_prev_7 > 0:
         trend_percent = round(((total_7 - total_prev_7) / total_prev_7) * 100)
     else:
@@ -81,7 +72,6 @@ def dashboard_overview(
 
     critical_alerts = base.filter(AIInsight.urgency_score >= 4).count()
 
-    # Most active competitor
     most_active = (
         db.query(Project.name, func.count(AIInsight.id))
         .join(DataSource, Project.id == DataSource.project_id)
@@ -94,10 +84,6 @@ def dashboard_overview(
     )
 
     most_active_name = most_active[0] if most_active else None
-
-    # ======================
-    # CATEGORY GROUPING (for narrative)
-    # ======================
 
     competitor_categories = (
         db.query(
