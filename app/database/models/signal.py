@@ -1,4 +1,3 @@
-# models/signal.py
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime
 from sqlalchemy.sql import func
 from app.database.base import Base
@@ -14,7 +13,7 @@ class Signal(Base):
     insight_id = Column(Integer, ForeignKey("ai_insights.id"), nullable=True)
     diff_id = Column(Integer, ForeignKey("diffs.id"), nullable=False)
 
-    severity = Column(String, index=True)  # low / medium / high / critical
+    severity = Column(String, index=True) 
     title = Column(String, nullable=False)
     summary = Column(String, nullable=False)
 
