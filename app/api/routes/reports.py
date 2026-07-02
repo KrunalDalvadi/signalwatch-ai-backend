@@ -73,7 +73,6 @@ def download_report(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_context),
 ):
-    # ✅ SPEC 11 FIX: Check if the user's plan allows PDF exports
     org = db.query(Organization).filter(Organization.id == current_user.org_id).first()
     if not org or not can_export(org.plan_type):
         raise HTTPException(
