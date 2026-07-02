@@ -36,7 +36,7 @@ def get_api_key(
     return {"configured": True, "masked_key": masked}
 
 
-# Rolling keys is NOT supported
+
 @router.post("/api-key/roll")
 def roll_api_key(
     db: Session = Depends(get_session),
@@ -55,7 +55,7 @@ def update_api_key(
     context: CurrentContext = Depends(get_current_context),
 ):
     if api_key.startswith("sk-or-"):
-        # Validate OpenRouter key
+       
         try:
             test_client = OpenAI(
                 api_key=api_key, base_url="https://openrouter.ai/api/v1"
@@ -70,7 +70,7 @@ def update_api_key(
             raise HTTPException(status_code=400, detail="Invalid OpenRouter API key")
 
     elif api_key.startswith("gsk_"):
-        # Validate Groq key
+        
         try:
             from openai import OpenAI as GroqClient
 
@@ -83,7 +83,7 @@ def update_api_key(
                 messages=[{"role": "user", "content": "test"}],
                 max_tokens=5,
             )
-            print("✅ Groq key validated successfully")
+            print(" Groq key validated successfully")
         except Exception as e:
             print(f"Groq validation error: {e}")
             raise HTTPException(
@@ -92,11 +92,10 @@ def update_api_key(
             )
 
     elif api_key.startswith("AIza"):
-        # Gemini — skip live validation (quota issues cause false 400s)
-        # Just check format: Gemini keys are always 39 chars
+ 
         if len(api_key) < 35:
             raise HTTPException(status_code=400, detail="Invalid Gemini API key format")
-        print("✅ Gemini key format accepted (no live validation)")
+        print(" Gemini key format accepted (no live validation)")
 
     else:
         raise HTTPException(
