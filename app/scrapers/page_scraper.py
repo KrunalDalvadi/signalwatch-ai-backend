@@ -10,10 +10,6 @@ from playwright.async_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
 
-# -----------------------
-# GLOBAL PLAYWRIGHT STATE
-# -----------------------
-
 _playwright = None
 _browser = None
 _lock = asyncio.Lock()
@@ -64,11 +60,6 @@ def close_browser():
     except Exception as e:
         print(f"Error closing browser: {e}")
 
-
-# -----------------------
-# CONFIG
-# -----------------------
-
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
@@ -77,12 +68,6 @@ USER_AGENTS = [
 
 MAX_RETRIES = 3
 BASE_BACKOFF = 2
-
-
-# -----------------------
-# TEXT HELPERS
-# -----------------------
-
 
 def normalize_text(text: str) -> str:
     text = text.lower()
@@ -116,12 +101,6 @@ async def remove_noise(page):
         except Exception:
             pass
 
-
-# -----------------------
-# ROBOTS HANDLER
-# -----------------------
-
-
 def is_allowed_by_robots(url: str, user_agent: str = "*") -> bool:
     parsed = urlparse(url)
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
@@ -132,13 +111,7 @@ def is_allowed_by_robots(url: str, user_agent: str = "*") -> bool:
         rp.read()
         return rp.can_fetch(user_agent, url)
     except Exception:
-        return True  # safe fallback
-
-
-# -----------------------
-# CORE SCRAPE
-# -----------------------
-
+        return True 
 
 async def _scrape_once(
     url: str, proxy: dict | None = None, respect_robots=True
@@ -168,18 +141,16 @@ async def _scrape_once(
             "content": normalize_text(content),
         }
     except Exception as e:
-        # If browser was closed/disconnected, force-reset it so next retry gets a fresh one
         if "closed" in str(e).lower() or "disconnected" in str(e).lower():
             global _browser, _playwright
-            _browser = None  # forces get_browser() to relaunch on next attempt
-        raise  # re-raise so scrape_page() retry loop handles it
+            _browser = None  
+        raise 
     finally:
         try:
             await context.close()
         except Exception:
-            pass  # context may already be dead, ignore
-
-
+            pass
+            
 async def scrape_page(url: str, proxy: dict | None = None, respect_robots=True) -> dict:
     for attempt in range(1, MAX_RETRIES + 1):
         try:
